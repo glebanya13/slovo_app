@@ -13,7 +13,6 @@ import 'core/biometric_service.dart';
 import 'core/local_reminders.dart';
 import 'core/local_store.dart';
 import 'data/bible.dart';
-import 'debug/screenshot_walk.dart';
 import 'firebase_options.dart';
 import 'router/router.dart';
 import 'state/app_state.dart';
@@ -74,11 +73,6 @@ class _SlovoAppState extends ConsumerState<SlovoApp> with WidgetsBindingObserver
           reminders: ref.read(localReminderProvider),
           push: ref.read(pushServiceProvider),
         );
-      }
-      if (kScreenshotWalk) {
-        // ignore: avoid_print
-        print('WALK: restore done, calling walk');
-        await runScreenshotWalk(ref);
       }
     });
   }

@@ -16,7 +16,7 @@ import '../state/app_state.dart';
 ///   `ru` / `int`          — по региону;
 ///   `orthodox` / `catholic` / `exploring` — по традиции.
 /// Чтобы по нажатию открыть экран, в «Доп. параметрах» добавьте ключ
-/// `route` со значением, например, `/read/matt/5` или `/review`.
+/// `route` со значением, например, `/read/matt/5` или `/reflection`.
 class PushService {
   PushService(this._messaging);
   final FirebaseMessaging _messaging;

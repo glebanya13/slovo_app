@@ -25,7 +25,7 @@ import '../features/prayer/pray_screen.dart';
 import '../core/biometric_service.dart';
 import '../features/system/crisis_screen.dart';
 import '../features/system/lock_screen.dart';
-import '../features/today/review_screen.dart';
+import '../features/today/reflection_screen.dart';
 import '../features/today/today_screen.dart';
 import '../state/app_state.dart';
 import 'shell.dart';
@@ -137,8 +137,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,
-        path: '/review', // HOME-02
-        builder: (_, _) => const ReviewScreen(),
+        path: '/reflection', // HOME-02
+        builder: (_, _) => const EveningReflectionScreen(),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,

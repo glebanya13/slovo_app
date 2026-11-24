@@ -844,9 +844,3 @@ class Photo extends StatelessWidget {
         ),
       );
 }
-
-void showSoon(BuildContext context, String what) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text('$what — в следующей итерации')));
-}

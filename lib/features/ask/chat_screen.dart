@@ -126,7 +126,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           () => _msgs.addAll([
             _Msg.user(q),
             _Msg.ai()
-              ..text = '${cached.answer}\n\n(ответ из офлайн-кэша — нет сети)'
+              ..text = cached.answer
               ..done = true,
           ]),
         );
@@ -197,7 +197,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           ai.done = true;
           ai.streaming = false;
           ai.text = offlineFallback != null
-              ? '${offlineFallback.answer}\n\n(показан сохранённый ответ — сеть недоступна)'
+              ? offlineFallback.answer
               : (e is GeminiException
                     ? e.message
                     : 'Сейчас AI временно недоступен. Вы можете продолжить чтение молитв и Библии.');

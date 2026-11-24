@@ -7,14 +7,14 @@ import '../../design/widgets.dart';
 import '../../state/app_state.dart';
 
 /// HOME-02 — вечерний разбор дня (раздел 12.2 ТЗ).
-class ReviewScreen extends ConsumerStatefulWidget {
-  const ReviewScreen({super.key});
+class EveningReflectionScreen extends ConsumerStatefulWidget {
+  const EveningReflectionScreen({super.key});
 
   @override
-  ConsumerState<ReviewScreen> createState() => _ReviewScreenState();
+  ConsumerState<EveningReflectionScreen> createState() => _EveningReflectionScreenState();
 }
 
-class _ReviewScreenState extends ConsumerState<ReviewScreen> {
+class _EveningReflectionScreenState extends ConsumerState<EveningReflectionScreen> {
   static const _questions = [
     'За что ты благодарен сегодня?',
     'Кого ты мог сегодня обидеть?',

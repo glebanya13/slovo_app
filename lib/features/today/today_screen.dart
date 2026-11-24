@@ -65,7 +65,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> with SingleTickerProv
       ),
       const _Practice('reflection', PhosphorIconsRegular.flowerLotus, Pastel.mint, 'Размышление', 'Спросить AI-помощника', '/ask'),
       const _Practice('loved', PhosphorIconsRegular.heart, Pastel.rose, 'Молитва за близких', 'Молитва Господня', '/pray/our_father'),
-      const _Practice('evening', PhosphorIconsRegular.moon, Pastel.sky, 'Вечерний разбор', 'Благодарность и молитва на ночь', '/review'),
+      const _Practice('evening', PhosphorIconsRegular.moon, Pastel.sky, 'Вечерний разбор', 'Благодарность и молитва на ночь', '/reflection'),
     ];
 
     final greeting = switch (now.hour) {
@@ -222,7 +222,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> with SingleTickerProv
                             ? context.go('/bible')
                             : context.push('/read/${last.bookId}/${last.chapter}?v=${last.verse}'),
                       ),
-                      _FeatureCard(image: 'plan_4', title: 'Вечерняя молитва', subtitle: 'Завершить день с миром', onTap: () => context.push('/review')),
+                      _FeatureCard(image: 'plan_4', title: 'Вечерняя молитва', subtitle: 'Завершить день с миром', onTap: () => context.push('/reflection')),
                     ],
                   ),
                 ),
@@ -230,7 +230,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> with SingleTickerProv
                 for (final p in practices) ...[
                   ListRowCard(
                     onTap: () {
-                      if (p.route.startsWith('/read/') || p.route.startsWith('/pray/') || p.route == '/review') {
+                      if (p.route.startsWith('/read/') || p.route.startsWith('/pray/') || p.route == '/reflection') {
                         context.push(p.route);
                       } else {
                         context.go(p.route);

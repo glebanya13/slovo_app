@@ -80,7 +80,7 @@ class ConfessionIntroScreen extends ConsumerWidget {
   }
 }
 
-/// CONF-02 — подготовка по темам. Вопросы — демо, в продукте их утверждает консультант традиции.
+/// CONF-02 — подготовка по темам.
 class ExamineScreen extends ConsumerStatefulWidget {
   const ExamineScreen({super.key});
 

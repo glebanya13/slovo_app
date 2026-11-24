@@ -71,7 +71,7 @@ class LocalReminderService {
         minute: session.eveningMinute,
         title: 'Вечерний покой',
         body: 'Завершите день благодарностью и короткой молитвой',
-        payload: '/review',
+        payload: '/reflection',
       );
     }
   }
