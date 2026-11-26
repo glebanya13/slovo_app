@@ -31,15 +31,23 @@ class Account {
 
   /// После входа: подтянуть данные из Firestore и обновить профиль.
   Future<void> onSignedIn(User user) async {
-    await _store.attachCloud(user.uid);
-    _reloadState();
-    await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-      'name': user.displayName,
-      'email': user.email,
-      'providers': [for (final p in user.providerData) p.providerId],
-      'lastLoginAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-    await _ref.read(pushServiceProvider).saveToken();
+    try {
+      await _store.attachCloud(user.uid);
+      _reloadState();
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        'name': user.displayName,
+        'email': user.email,
+        'providers': [for (final p in user.providerData) p.providerId],
+        'lastLoginAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('Firestore onSignedIn: $e');
+    }
+    try {
+      await _ref.read(pushServiceProvider).saveToken();
+    } catch (e) {
+      debugPrint('Push saveToken: $e');
+    }
   }
 
   /// При запуске: если человек уже вошёл — подключить облако и уведомления.

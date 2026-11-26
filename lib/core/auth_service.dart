@@ -142,5 +142,22 @@ String authErrorText(Object e) {
       _ => 'Не удалось войти (${e.code})',
     };
   }
+  if (e is SignInWithAppleAuthorizationException) {
+    return switch (e.code) {
+      AuthorizationErrorCode.notHandled => 'Вход через Apple недоступен на этом устройстве',
+      AuthorizationErrorCode.failed => 'Не удалось выполнить вход через Apple',
+      _ => 'Не удалось войти через Apple (${e.code.name})',
+    };
+  }
+  if (e is GoogleSignInException) {
+    return switch (e.code) {
+      GoogleSignInExceptionCode.interrupted => 'Вход через Google был прерван',
+      GoogleSignInExceptionCode.uiUnavailable => 'Окно входа Google недоступно',
+      _ => 'Не удалось войти через Google (${e.code.name})',
+    };
+  }
+  if (e is FirebaseException) {
+    return 'Ошибка сервиса (${e.code})';
+  }
   return 'Не удалось войти. Попробуйте ещё раз';
 }
