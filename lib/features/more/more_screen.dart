@@ -1,9 +1,13 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../core/app_actions.dart';
 import '../../design/widgets.dart';
 import '../../state/app_state.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -48,7 +52,27 @@ class MoreScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(s.isGuest ? 'Гость' : (profileName.isEmpty ? 'Мой профиль' : profileName), style: t.headlineSmall),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              s.isGuest ? 'Гость' : (profileName.isEmpty ? 'Мой профиль' : profileName),
+                              style: t.headlineSmall,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            tooltip: 'Изменить имя',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            icon: Icon(PhosphorIconsRegular.pencilSimple, size: 18, color: c.goldStrong),
+                            onPressed: () => _editName(context, ref, profileName),
+                          ),
+                        ],
+                      ),
                       if (!s.isGuest && profileEmail.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(profileEmail, style: t.bodySmall?.copyWith(color: c.textMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -99,6 +123,55 @@ class MoreScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _editName(BuildContext context, WidgetRef ref, String currentName) async {
+    final ctrl = TextEditingController(text: currentName);
+    final saved = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(24, 8, 24, MediaQuery.viewInsetsOf(sheet).bottom + 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Имя в профиле', style: sheet.text.titleLarge),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(hintText: 'Как к вам обращаться?'),
+                onSubmitted: (v) => Navigator.pop(sheet, v.trim()),
+              ),
+              const SizedBox(height: 16),
+              PrimaryButton(
+                label: 'Сохранить',
+                onPressed: () => Navigator.pop(sheet, ctrl.text.trim()),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    ctrl.dispose();
+    if (saved == null || !context.mounted) return;
+    ref.read(sessionProvider.notifier).update((s) => s.copyWith(name: saved));
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null && !user.isAnonymous) {
+      unawaited(user.updateDisplayName(saved).catchError((_) {}));
+      unawaited(
+        FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .set({'name': saved}, SetOptions(merge: true))
+            .catchError((_) {}),
+      );
+    }
+    showSnack(context, saved.isEmpty ? 'Имя очищено' : 'Имя сохранено');
   }
 }
 
