@@ -3,7 +3,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 /// База Cloudflare Worker (бесплатно, без Blaze).
 /// Задаётся при сборке: `--dart-define=API_PROXY_BASE=https://slovo-api.<subdomain>.workers.dev`
 /// или в secrets.json для локальной разработки.
-const apiProxyBase = String.fromEnvironment('API_PROXY_BASE');
+const apiProxyBase = String.fromEnvironment(
+  'API_PROXY_BASE',
+  defaultValue: 'https://slovo-api.slovo-app.workers.dev',
+);
 
 /// Локальный обход: `--dart-define-from-file=secrets.json` с ключами.
 /// В стор-релизе ключи не передаём — только API_PROXY_BASE.
