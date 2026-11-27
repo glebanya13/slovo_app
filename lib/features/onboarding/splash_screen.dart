@@ -33,6 +33,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
 
   void _next() {
     if (!mounted) return;
+    if (GoRouterState.of(context).matchedLocation != '/') return;
     final session = ref.read(sessionProvider);
     if (!session.onboarded) {
       context.go('/onboarding');

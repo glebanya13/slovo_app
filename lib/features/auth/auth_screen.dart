@@ -86,9 +86,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     if (!_email.text.contains('@')) return _snack('Введите email, и мы пришлём ссылку для сброса пароля');
     try {
       await ref.read(authServiceProvider).resetPassword(_email.text);
-      _snack('Ссылка для сброса пароля отправлена на ${_email.text.trim()}');
+      if (mounted) _snack('Ссылка для сброса пароля отправлена на ${_email.text.trim()}');
     } catch (e) {
-      _snack(authErrorText(e));
+      if (mounted) _snack(authErrorText(e));
     }
   }
 

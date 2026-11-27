@@ -23,6 +23,7 @@ class PushService {
 
   final Set<String> _topics = {};
   StreamSubscription<String>? _tokenSub;
+  StreamSubscription<RemoteMessage>? _openedSub;
 
   /// Куда перейти при нажатии на уведомление.
   void Function(String route)? onOpenRoute;
@@ -61,7 +62,7 @@ class PushService {
       if (token != null) await saveToken(token);
       _tokenSub ??= _messaging.onTokenRefresh.listen(saveToken);
 
-      FirebaseMessaging.onMessageOpenedApp.listen(_open);
+      _openedSub ??= FirebaseMessaging.onMessageOpenedApp.listen(_open);
       final initial = await _messaging.getInitialMessage();
       if (initial != null) _open(initial);
     } catch (e) {

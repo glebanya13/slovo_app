@@ -106,7 +106,7 @@ class GeminiService {
 
   Stream<String> _streamProxy({required List<ChatTurn> history, required Tradition tradition}) async* {
     final token = await firebaseIdToken();
-    final request = http.Request('POST', Uri.parse('$apiProxyBase/geminiStream'))
+    final request = http.Request('POST', proxyEndpoint('geminiStream'))
       ..headers.addAll({
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $token',
@@ -144,7 +144,10 @@ class GeminiService {
   }
 
   Stream<String> _parseSse(http.StreamedResponse response) async* {
-    await for (final line in response.stream.transform(utf8.decoder).transform(const LineSplitter())) {
+    await for (final line in response.stream
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .timeout(const Duration(seconds: 30))) {
       if (!line.startsWith('data:')) continue;
       final data = line.substring(5).trim();
       if (data.isEmpty || data == '[DONE]') continue;

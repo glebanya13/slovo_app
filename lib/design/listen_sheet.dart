@@ -97,6 +97,7 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
         _bufferingMore = chunks.length > 1;
       });
       await _player.setSpeed(_speed);
+      if (!mounted || gen != _gen) return;
       await _player.play();
 
       for (var i = 1; i < chunks.length; i++) {
@@ -109,20 +110,32 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
     } on GeminiException catch (e) {
       _tick?.cancel();
       if (mounted && gen == _gen) {
-        setState(() {
-          _error = e.message;
-          _loading = true;
-          _bufferingMore = false;
-        });
+        if (!_loading) {
+          setState(() => _bufferingMore = false);
+        } else {
+          await _player.stop();
+          if (!mounted || gen != _gen) return;
+          setState(() {
+            _error = e.message;
+            _loading = true;
+            _bufferingMore = false;
+          });
+        }
       }
     } catch (_) {
       _tick?.cancel();
       if (mounted && gen == _gen) {
-        setState(() {
-          _error = 'Не удалось воспроизвести аудио. Попробуйте ещё раз.';
-          _loading = true;
-          _bufferingMore = false;
-        });
+        if (!_loading) {
+          setState(() => _bufferingMore = false);
+        } else {
+          await _player.stop();
+          if (!mounted || gen != _gen) return;
+          setState(() {
+            _error = 'Не удалось воспроизвести аудио. Попробуйте ещё раз.';
+            _loading = true;
+            _bufferingMore = false;
+          });
+        }
       }
     }
   }

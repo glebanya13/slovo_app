@@ -106,7 +106,7 @@ class TtsService {
     final http.Request req;
     if (hasApiProxy) {
       final token = await firebaseIdToken();
-      req = http.Request('POST', Uri.parse('$apiProxyBase/tts'))
+      req = http.Request('POST', proxyEndpoint('tts'))
         ..headers.addAll({
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $token',

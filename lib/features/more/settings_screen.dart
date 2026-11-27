@@ -57,8 +57,6 @@ class SettingsScreen extends ConsumerWidget {
                 icon: PhosphorIconsRegular.translate,
                 title: 'Язык',
                 value: 'Русский',
-                onTap: () =>
-                    showSnack(context, 'Пока доступен только русский язык'),
               ),
               SettingsTile(
                 icon: PhosphorIconsRegular.church,
@@ -519,48 +517,53 @@ class SettingsScreen extends ConsumerWidget {
         top: Radius.circular(AppRadius.sheet),
       ),
     ),
-    builder: (sheet) => SafeArea(
-      child: FlatSection(
-        children: [
-          for (final v in TtsVoice.values)
-            SettingsTile(
-              icon: PhosphorIconsRegular.userSound,
-              title: v.title,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'Прослушать',
-                    icon: const Icon(PhosphorIconsRegular.playCircle),
-                    onPressed: () {
-                      ref
-                          .read(sessionProvider.notifier)
-                          .update((s) => s.copyWith(voice: v.name));
-                      showListenSheet(
-                        context,
-                        ref,
-                        title: v.title,
-                        text:
-                            'Господи Иисусе Христе, Сыне Божий, помилуй меня.',
-                      );
-                    },
+    builder: (sheet) => Consumer(
+      builder: (sheetContext, sheetRef, _) {
+        final currentVoice = sheetRef.watch(sessionProvider).voice;
+        return SafeArea(
+          child: FlatSection(
+            children: [
+              for (final v in TtsVoice.values)
+                SettingsTile(
+                  icon: PhosphorIconsRegular.userSound,
+                  title: v.title,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Прослушать',
+                        icon: const Icon(PhosphorIconsRegular.playCircle),
+                        onPressed: () {
+                          sheetRef
+                              .read(sessionProvider.notifier)
+                              .update((s) => s.copyWith(voice: v.name));
+                          showListenSheet(
+                            context,
+                            sheetRef,
+                            title: v.title,
+                            text:
+                                'Господи Иисусе Христе, Сыне Божий, помилуй меня.',
+                          );
+                        },
+                      ),
+                      if (currentVoice == v.name)
+                        Icon(
+                          PhosphorIconsRegular.check,
+                          color: sheetContext.colors.goldStrong,
+                        ),
+                    ],
                   ),
-                  if (ref.read(sessionProvider).voice == v.name)
-                    Icon(
-                      PhosphorIconsRegular.check,
-                      color: sheet.colors.goldStrong,
-                    ),
-                ],
-              ),
-              onTap: () {
-                ref
-                    .read(sessionProvider.notifier)
-                    .update((s) => s.copyWith(voice: v.name));
-                Navigator.pop(sheet);
-              },
-            ),
-        ],
-      ),
+                  onTap: () {
+                    sheetRef
+                        .read(sessionProvider.notifier)
+                        .update((s) => s.copyWith(voice: v.name));
+                    Navigator.pop(sheetContext);
+                  },
+                ),
+            ],
+          ),
+        );
+      },
     ),
   );
 

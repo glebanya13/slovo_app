@@ -76,6 +76,7 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
   String _occasion = 'За семью';
   int _length = 0;
   bool _loading = false;
+  bool _usedFallback = false;
   String? _result;
   SmoothStreamBuffer? _reveal;
   StreamSubscription<String>? _sub;
@@ -94,6 +95,7 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
     _reveal?.dispose();
     setState(() {
       _loading = true;
+      _usedFallback = false;
       _result = '';
     });
     final about = _about.text.trim();
@@ -109,7 +111,6 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
         'Не добавляй фактов и чувств, которых я не называл, и не обещай результата. '
         'Выведи только текст молитвы, без заголовка и пояснений.';
 
-    final done = Completer<void>();
     _reveal = SmoothStreamBuffer(
       onUpdate: () {
         if (!mounted) return;
@@ -118,7 +119,6 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
       onCaughtUp: () {
         if (!mounted) return;
         setState(() => _loading = false);
-        if (!done.isCompleted) done.complete();
       },
     );
 
@@ -140,19 +140,19 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
               final fallback = _fallbackPrayers[_occasion];
               setState(() {
                 _result = fallback;
+                _usedFallback = true;
                 _loading = false;
               });
-              if (!done.isCompleted) done.complete();
             },
             onDone: () => _reveal?.markStreamDone(),
             cancelOnError: true,
           );
-      await done.future;
     } catch (_) {
       if (!mounted) return;
       final fallback = _fallbackPrayers[_occasion];
       setState(() {
         _result = fallback;
+        _usedFallback = true;
         _loading = false;
       });
     }
@@ -223,7 +223,7 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
                   Row(
                     children: [
                       Expanded(child: Text(_occasion, style: t.titleMedium)),
-                      const AiBadge(label: 'составлено с AI'),
+                      if (!_usedFallback) const AiBadge(label: 'составлено с AI'),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -243,7 +243,7 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
                 Expanded(
                   child: SecondaryButton(
                     label: 'Изменить',
-                    onPressed: _generate,
+                    onPressed: _loading ? null : _generate,
                   ),
                 ),
                 const SizedBox(width: 8),

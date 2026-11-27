@@ -209,39 +209,43 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
   }
 
   void _openSection(BuildContext context, PrayerSection s) {
-    final favs = ref.read(favoritePrayersProvider);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (sheet) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(s.title, style: sheet.text.titleLarge)),
-              const SizedBox(height: 8),
-              for (final p in s.prayers)
-                ListRowCard(
-                  title: p.title,
-                  subtitle: p.note,
-                  onTap: () {
-                    Navigator.pop(sheet);
-                    context.push('/pray/${p.id}');
-                  },
-                  trailing: IconButton(
-                    onPressed: () => ref.read(favoritePrayersProvider.notifier).toggle(p.id),
-                    icon: Icon(
-                      favs.contains(p.id) ? PhosphorIconsFill.heart : PhosphorIconsRegular.heart,
-                      color: favs.contains(p.id) ? sheet.colors.danger : sheet.colors.textMuted,
-                      size: 22,
+      builder: (sheet) => Consumer(
+        builder: (sheetContext, sheetRef, _) {
+          final favs = sheetRef.watch(favoritePrayersProvider);
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(s.title, style: sheetContext.text.titleLarge)),
+                  const SizedBox(height: 8),
+                  for (final p in s.prayers)
+                    ListRowCard(
+                      title: p.title,
+                      subtitle: p.note,
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        context.push('/pray/${p.id}');
+                      },
+                      trailing: IconButton(
+                        onPressed: () => sheetRef.read(favoritePrayersProvider.notifier).toggle(p.id),
+                        icon: Icon(
+                          favs.contains(p.id) ? PhosphorIconsFill.heart : PhosphorIconsRegular.heart,
+                          color: favs.contains(p.id) ? sheetContext.colors.danger : sheetContext.colors.textMuted,
+                          size: 22,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

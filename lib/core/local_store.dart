@@ -35,16 +35,27 @@ class LocalStore {
   String? _uid;
   String? get uid => _uid;
 
+  static const _installFlag = 'slovo_has_launched_before';
+
   static Future<LocalStore> open() async {
     final prefs = await SharedPreferences.getInstance();
+    final isFreshInstall = prefs.getBool(_installFlag) != true;
     final cache = <String, String>{};
     for (final k in secureKeys) {
       try {
-        final v = await _secureOptions.read(key: k);
-        if (v != null) cache[k] = v;
+        if (isFreshInstall) {
+          // Keychain переживает удаление приложения на iOS — очищаем при чистой установке.
+          await _secureOptions.delete(key: k);
+        } else {
+          final v = await _secureOptions.read(key: k);
+          if (v != null) cache[k] = v;
+        }
       } catch (_) {
         // Хранилище недоступно (например, после переустановки) — начинаем с пустого.
       }
+    }
+    if (isFreshInstall) {
+      await prefs.setBool(_installFlag, true);
     }
     return LocalStore._(prefs, _secureOptions, cache);
   }

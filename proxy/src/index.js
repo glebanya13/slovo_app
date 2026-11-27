@@ -99,14 +99,28 @@ async function requireUser(request, env) {
   }
 }
 
+const ALLOWED_GEMINI_MODELS = new Set(['gemini-2.5-flash']);
+const ALLOWED_TTS_MODELS = new Set(['eleven_flash_v2_5']);
+const ALLOWED_VOICES = new Set(['OmiN5OoGtndz0F9qqRP1']);
+
 async function handleGemini(request, env) {
   await requireUser(request, env);
   if (!env.GEMINI_API_KEY) return json(500, { error: { message: 'GEMINI_API_KEY not configured' } });
 
   const body = await request.json();
-  const model = body.model || 'gemini-2.5-flash';
-  const upstreamBody = { ...body };
-  delete upstreamBody.model;
+  if (!body || !Array.isArray(body.contents) || body.contents.length === 0 || body.contents.length > 40) {
+    return json(400, { error: { message: 'Invalid contents' } });
+  }
+  const model = ALLOWED_GEMINI_MODELS.has(body.model) ? body.model : 'gemini-2.5-flash';
+  const genCfg = body.generationConfig && typeof body.generationConfig === 'object' ? body.generationConfig : {};
+  const maxOutputTokens = Math.min(Math.max(Number(genCfg.maxOutputTokens) || 1200, 64), 1200);
+  const temperature = Math.min(Math.max(Number(genCfg.temperature) || 0.6, 0), 1.5);
+
+  const upstreamBody = {
+    ...(body.systemInstruction ? { systemInstruction: body.systemInstruction } : {}),
+    contents: body.contents,
+    generationConfig: { temperature, maxOutputTokens },
+  };
 
   const url =
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}` +
@@ -123,8 +137,9 @@ async function handleGemini(request, env) {
 
   if (!upstream.ok) {
     const text = await upstream.text();
+    const status = upstream.status === 401 || upstream.status === 403 ? 502 : upstream.status;
     return new Response(text || JSON.stringify({ error: { message: 'Upstream error' } }), {
-      status: upstream.status,
+      status,
       headers: { 'Content-Type': 'application/json', ...corsHeaders() },
     });
   }
@@ -144,11 +159,15 @@ async function handleTts(request, env) {
   if (!env.ELEVENLABS_API_KEY) return json(500, { error: { message: 'ELEVENLABS_API_KEY not configured' } });
 
   const body = await request.json();
-  const text = (body.text || '').trim();
+  if (!body || typeof body.text !== 'string') {
+    return json(400, { error: { message: 'Invalid text' } });
+  }
+  const text = body.text.trim();
   if (!text) return json(400, { error: { message: 'Empty text' } });
+  if (text.length > 2500) return json(400, { error: { message: 'Text too long' } });
 
-  const voiceId = body.voiceId || 'OmiN5OoGtndz0F9qqRP1';
-  const modelId = body.modelId || 'eleven_flash_v2_5';
+  const voiceId = ALLOWED_VOICES.has(body.voiceId) ? body.voiceId : 'OmiN5OoGtndz0F9qqRP1';
+  const modelId = ALLOWED_TTS_MODELS.has(body.modelId) ? body.modelId : 'eleven_flash_v2_5';
   const url =
     `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}/stream` +
     '?output_format=mp3_22050_32&optimize_streaming_latency=4';
@@ -169,8 +188,9 @@ async function handleTts(request, env) {
 
   if (!upstream.ok) {
     const textBody = await upstream.text();
+    const status = upstream.status === 401 || upstream.status === 403 ? 502 : upstream.status;
     return new Response(textBody || JSON.stringify({ error: { message: 'Upstream error' } }), {
-      status: upstream.status,
+      status,
       headers: { 'Content-Type': 'application/json', ...corsHeaders() },
     });
   }

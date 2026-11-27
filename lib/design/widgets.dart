@@ -135,10 +135,22 @@ Future<bool> showBrandConfirm(
             const SizedBox(height: AppSpace.md),
             Text(body, style: sheet.text.bodyLarge?.copyWith(color: c.textMuted, height: 1.45)),
             const SizedBox(height: AppSpace.xxl),
-            PrimaryButton(
-              label: action,
-              onPressed: () => Navigator.pop(sheet, true),
-            ),
+            if (danger)
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.danger,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(52),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                ),
+                onPressed: () => Navigator.pop(sheet, true),
+                child: Text(action),
+              )
+            else
+              PrimaryButton(
+                label: action,
+                onPressed: () => Navigator.pop(sheet, true),
+              ),
             const SizedBox(height: AppSpace.sm),
             TextButton(
               onPressed: () => Navigator.pop(sheet, false),
@@ -206,12 +218,16 @@ class DawnBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color.lerp(c.surfaceWarm, Colors.white, 0.55)!, c.background],
+          colors: [
+            isDark ? c.surfaceWarm : Color.lerp(c.surfaceWarm, Colors.white, 0.55)!,
+            c.background,
+          ],
         ),
       ),
       child: child,

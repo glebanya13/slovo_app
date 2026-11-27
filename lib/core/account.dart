@@ -27,6 +27,8 @@ class Account {
     _ref.invalidate(myPrayersProvider);
     _ref.invalidate(favoritePrayersProvider);
     _ref.invalidate(aiCacheProvider);
+    _ref.invalidate(confessionListProvider);
+    _ref.invalidate(chatHistoryProvider);
     _ref.invalidate(readerMarksProvider);
     _ref.invalidate(readingProgressProvider);
   }
@@ -85,8 +87,9 @@ class Account {
   Future<void> deleteAccount() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
-      await _store.deleteCloudData(user.uid);
-      await _ref.read(authServiceProvider).deleteAccount();
+      await _ref.read(authServiceProvider).deleteAccount(
+        beforeDelete: () => _store.deleteCloudData(user.uid),
+      );
     }
     await _ref.read(pushServiceProvider).reset();
     _store.detachCloud();

@@ -81,6 +81,8 @@ Future<void> exportUserData(BuildContext context, WidgetRef ref) async {
     'journal': store.readJson('journal'),
     'my_prayers': store.readJson('my_prayers'),
     'reader_marks': store.readJson('reader_marks'),
+    'reading_progress': store.readJson('reading_progress'),
+    'favorite_prayers': store.readJson('favorite_prayers'),
   };
   final dir = await getTemporaryDirectory();
   final file = File('${dir.path}/slovo_export_${DateTime.now().millisecondsSinceEpoch}.json');

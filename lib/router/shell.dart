@@ -31,13 +31,16 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final mq = MediaQuery.of(context);
     final bottomInset = mq.padding.bottom;
     final clearance = barHeight + barBottom + 8;
-    final glass = Color.alphaBlend(
-      c.surface.withValues(alpha: 0.55),
-      Colors.white.withValues(alpha: 0.35),
-    );
+    final glass = isDark
+        ? c.surface.withValues(alpha: 0.86)
+        : Color.alphaBlend(
+            c.surface.withValues(alpha: 0.55),
+            Colors.white.withValues(alpha: 0.35),
+          );
 
     return Scaffold(
       extendBody: true,
@@ -71,7 +74,7 @@ class AppShell extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(28),
                 color: glass,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.55)),
+                border: Border.all(color: isDark ? c.border.withValues(alpha: 0.7) : Colors.white.withValues(alpha: 0.55)),
                 boxShadow: [
                   BoxShadow(color: c.shadow.withValues(alpha: 0.28), blurRadius: 24, offset: const Offset(0, 10)),
                 ],

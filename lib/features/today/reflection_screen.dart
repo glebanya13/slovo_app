@@ -42,7 +42,7 @@ class _EveningReflectionScreenState extends ConsumerState<EveningReflectionScree
     if (text.isNotEmpty) {
       ref.read(journalProvider.notifier).add(JournalEntry(date: DateTime.now(), text: text, mood: 3));
     }
-    ref.read(practicesProvider.notifier).toggle('evening');
+    ref.read(practicesProvider.notifier).markDone('evening');
     setState(() => _step = _questions.length);
   }
 
@@ -83,17 +83,27 @@ class _EveningReflectionScreenState extends ConsumerState<EveningReflectionScree
                           backgroundColor: context.colors.border,
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        const SizedBox(height: 28),
-                        Text(_questions[_step], style: context.text.headlineSmall),
-                        const SizedBox(height: 16),
-                        TextField(
-                          key: ValueKey(_step),
-                          controller: _answers[_step],
-                          maxLines: 5,
-                          autofocus: true,
-                          decoration: const InputDecoration(hintText: 'Напиши пару слов — или пропусти'),
+                        const SizedBox(height: 20),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(_questions[_step], style: context.text.headlineSmall),
+                                const SizedBox(height: 16),
+                                TextField(
+                                  key: ValueKey(_step),
+                                  controller: _answers[_step],
+                                  maxLines: 5,
+                                  minLines: 3,
+                                  autofocus: true,
+                                  decoration: const InputDecoration(hintText: 'Напиши пару слов — или пропусти'),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        const Spacer(),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             TextButton(

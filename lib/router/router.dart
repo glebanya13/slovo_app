@@ -107,7 +107,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/read/:book/:ch', // BIB-03
         builder: (_, s) => ReaderScreen(
           bookId: s.pathParameters['book']!,
-          chapter: int.parse(s.pathParameters['ch']!),
+          chapter: int.tryParse(s.pathParameters['ch'] ?? '') ?? 1,
           verse: int.tryParse(s.uri.queryParameters['v'] ?? ''),
         ),
       ),

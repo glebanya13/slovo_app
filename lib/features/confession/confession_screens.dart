@@ -148,12 +148,32 @@ class _ExamineScreenState extends ConsumerState<ExamineScreen> {
   }
 }
 
-/// CONF-05 — «Мой список к исповеди».
-class ConfessionListScreen extends ConsumerWidget {
+/// CONF-05 — «Мой список к исповеди» (только на телефоне).
+class ConfessionListScreen extends ConsumerStatefulWidget {
   const ConfessionListScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ConfessionListScreen> createState() => _ConfessionListScreenState();
+}
+
+class _ConfessionListScreenState extends ConsumerState<ConfessionListScreen> {
+  final _custom = TextEditingController();
+
+  @override
+  void dispose() {
+    _custom.dispose();
+    super.dispose();
+  }
+
+  void _addCustom() {
+    final text = _custom.text.trim();
+    if (text.isEmpty) return;
+    ref.read(confessionListProvider.notifier).addAll([text]);
+    _custom.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
     final items = ref.watch(confessionListProvider);
@@ -166,54 +186,74 @@ class ConfessionListScreen extends ConsumerWidget {
               tooltip: 'Удалить навсегда',
               icon: const Icon(PhosphorIconsRegular.trash),
               onPressed: () async {
-                final ok = await showDialog<bool>(
-                  context: context,
-                  builder: (d) => AlertDialog(
-                    title: const Text('Удалить навсегда?'),
-                    content: const Text('Список и связанные данные будут удалены с этого устройства без возможности восстановления.'),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Отмена')),
-                      TextButton(onPressed: () => Navigator.pop(d, true), child: Text('Удалить', style: TextStyle(color: c.danger))),
-                    ],
-                  ),
+                final ok = await showBrandConfirm(
+                  context,
+                  title: 'Удалить навсегда?',
+                  body: 'Список и связанные данные будут удалены с этого устройства без возможности восстановления.',
+                  action: 'Удалить',
+                  danger: true,
                 );
-                if (ok == true) n.clear();
+                if (ok) n.clear();
               },
             ),
       ]),
-      body: items.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text('Список пуст.\nНачните с подготовки по темам.', textAlign: TextAlign.center, style: t.bodyLarge?.copyWith(color: c.textMuted)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _custom,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _addCustom(),
+                  decoration: const InputDecoration(hintText: 'Добавить свой пункт…'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                tooltip: 'Добавить',
+                style: IconButton.styleFrom(backgroundColor: c.gold, foregroundColor: c.onGold),
+                onPressed: _addCustom,
+                icon: const Icon(PhosphorIconsRegular.plus),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
+              child: Text(
+                'Список пуст.\nНачните с подготовки по темам или добавьте пункт выше.',
+                textAlign: TextAlign.center,
+                style: t.bodyLarge?.copyWith(color: c.textMuted),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          else ...[
+            Text('Перед разговором со священником я хочу сказать:', style: t.titleMedium),
+            const SizedBox(height: 12),
+            GroupCard(
               children: [
-                Text('Перед разговором со священником я хочу сказать:', style: t.titleMedium),
-                const SizedBox(height: 12),
-                GroupCard(
-                  children: [
-                    for (final i in items)
-                      ListTile(
-                        title: Text(i),
-                        trailing: IconButton(tooltip: 'Убрать', icon: const Icon(PhosphorIconsRegular.x), onPressed: () => n.remove(i)),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                PrimaryButton(
-                  label: 'Я был(а) на исповеди',
-                  onPressed: () {
-                    n.clear();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Слава Богу! Список удалён.'), behavior: SnackBarBehavior.floating),
-                    );
-                  },
-                ),
+                for (final i in items)
+                  ListTile(
+                    title: Text(i),
+                    trailing: IconButton(tooltip: 'Убрать', icon: const Icon(PhosphorIconsRegular.x), onPressed: () => n.remove(i)),
+                  ),
               ],
             ),
+            const SizedBox(height: 20),
+            PrimaryButton(
+              label: 'Я был(а) на исповеди',
+              onPressed: () {
+                n.clear();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Слава Богу! Список удалён.'), behavior: SnackBarBehavior.floating),
+                );
+              },
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

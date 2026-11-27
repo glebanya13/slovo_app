@@ -39,8 +39,8 @@ class _AskScreenState extends ConsumerState<AskScreen> {
   Future<void> _ask(String q) async {
     if (q.trim().isEmpty) return;
     if (!await ensureAiConsent(context, ref)) return;
-    _input.clear();
     if (!mounted) return;
+    _input.clear();
     context.push('/chat?q=${Uri.encodeComponent(q.trim())}');
   }
 

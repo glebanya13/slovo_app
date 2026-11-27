@@ -191,6 +191,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       onError: (Object e) {
         _reveal?.dispose();
         _reveal = null;
+        if (!mounted) return;
         final offlineFallback = cached;
         setState(() {
           ai.failed = offlineFallback == null;
@@ -571,8 +572,9 @@ class _AiBubble extends StatelessWidget {
                         onPressed: () => onRate(1),
                         icon: Icon(
                           msg.rating == 1
-                              ? PhosphorIconsRegular.thumbsUp
+                              ? PhosphorIconsFill.thumbsUp
                               : PhosphorIconsRegular.thumbsUp,
+                          color: msg.rating == 1 ? c.goldStrong : null,
                           size: 20,
                         ),
                       ),
@@ -581,8 +583,9 @@ class _AiBubble extends StatelessWidget {
                         onPressed: () => onRate(-1),
                         icon: Icon(
                           msg.rating == -1
-                              ? PhosphorIconsRegular.thumbsDown
+                              ? PhosphorIconsFill.thumbsDown
                               : PhosphorIconsRegular.thumbsDown,
+                          color: msg.rating == -1 ? c.goldStrong : null,
                           size: 20,
                         ),
                       ),

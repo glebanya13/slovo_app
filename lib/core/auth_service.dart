@@ -100,23 +100,39 @@ class AuthService {
   }
 
   /// Полное удаление аккаунта (требование App Store 5.1.1(v)).
-  /// Для Apple дополнительно отзываем токен, как требует Apple.
-  Future<void> deleteAccount() async {
+  /// Сначала переаутентифицирует, затем вызывает [beforeDelete] (пока токен ещё валиден),
+  /// после чего отзывает токен Apple и удаляет аккаунт Firebase.
+  Future<void> deleteAccount({Future<void> Function()? beforeDelete}) async {
     final user = _auth.currentUser;
     if (user == null) return;
     final providers = user.providerData.map((p) => p.providerId).toSet();
+    String? appleAuthCode;
     if (providers.contains('apple.com')) {
       final rawNonce = _nonce();
-      final apple = await SignInWithApple.getAppleIDCredential(
-        scopes: const [],
-        nonce: sha256.convert(utf8.encode(rawNonce)).toString(),
-      );
+      final AuthorizationCredentialAppleID apple;
+      try {
+        apple = await SignInWithApple.getAppleIDCredential(
+          scopes: const [],
+          nonce: sha256.convert(utf8.encode(rawNonce)).toString(),
+        );
+      } on SignInWithAppleAuthorizationException catch (e) {
+        if (e.code == AuthorizationErrorCode.canceled) throw AuthCancelled();
+        rethrow;
+      }
       await user.reauthenticateWithCredential(
-        OAuthProvider('apple.com').credential(idToken: apple.identityToken, rawNonce: rawNonce, accessToken: apple.authorizationCode),
+        OAuthProvider('apple.com').credential(
+          idToken: apple.identityToken,
+          rawNonce: rawNonce,
+          accessToken: apple.authorizationCode,
+        ),
       );
-      await _auth.revokeTokenWithAuthorizationCode(apple.authorizationCode);
+      appleAuthCode = apple.authorizationCode;
     } else if (providers.contains('google.com')) {
       await user.reauthenticateWithCredential(await _googleCredential());
+    }
+    if (beforeDelete != null) await beforeDelete();
+    if (appleAuthCode != null) {
+      await _auth.revokeTokenWithAuthorizationCode(appleAuthCode);
     }
     // Для входа по email Firebase может попросить недавний вход — см. authErrorText.
     await user.delete();

@@ -245,7 +245,11 @@ class _PhotoStep extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: t.displaySmall?.copyWith(fontSize: 36, height: 1.2),
+                  style: t.displaySmall?.copyWith(
+                    fontSize: 36,
+                    height: 1.2,
+                    color: AppColors.light.text,
+                  ),
                 ),
                 const SizedBox(height: 18),
                 Text(
@@ -253,7 +257,7 @@ class _PhotoStep extends StatelessWidget {
                   style: t.bodyLarge?.copyWith(
                     fontSize: 16.5,
                     height: 1.55,
-                    color: context.colors.text.withValues(alpha: 0.85),
+                    color: AppColors.light.text.withValues(alpha: 0.85),
                   ),
                 ),
               ],

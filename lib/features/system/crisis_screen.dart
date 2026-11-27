@@ -72,7 +72,7 @@ class CrisisScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Text('Номера телефонов зависят от страны и будут подставляться автоматически.',
+          Text('При необходимости обратитесь в местную службу экстренной помощи вашей страны.',
               style: t.bodySmall?.copyWith(color: c.textMuted)),
         ],
       ),

@@ -18,13 +18,21 @@ bool get hasApiProxy => apiProxyBase.isNotEmpty;
 /// Anonymous Auth бесплатен на Spark — Blaze не нужен.
 Future<String> firebaseIdToken() async {
   final auth = FirebaseAuth.instance;
-  final user = auth.currentUser ?? (await auth.signInAnonymously()).user;
+  final user =
+      auth.currentUser ??
+      (await auth.signInAnonymously().timeout(const Duration(seconds: 15))).user;
   if (user == null) {
     throw StateError('Не удалось получить сессию Firebase');
   }
-  final token = await user.getIdToken();
+  final token = await user.getIdToken().timeout(const Duration(seconds: 10));
   if (token == null || token.isEmpty) {
     throw StateError('Пустой ID-токен Firebase');
   }
   return token;
+}
+
+Uri proxyEndpoint(String path) {
+  final base = apiProxyBase.endsWith('/') ? apiProxyBase : '$apiProxyBase/';
+  final cleanPath = path.startsWith('/') ? path.substring(1) : path;
+  return Uri.parse(base).resolve(cleanPath);
 }

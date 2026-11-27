@@ -47,7 +47,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           const SizedBox(height: 16),
           if (_tab == 0) ...[
             AppCard(
-              gradient: const LinearGradient(colors: [Color(0xFFFBF1E3), Color(0xFFF4E4CB)]),
+              gradient: LinearGradient(colors: [c.surfaceWarm, c.aiTint]),
               padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 20),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -78,22 +78,32 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               ),
             ),
             const SizedBox(height: 22),
-            GridView.count(
+            GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 3,
-              mainAxisSpacing: 18,
-              childAspectRatio: 0.9,
-              children: [
-                for (final (icon, pastel, label, _) in milestones)
-                  Column(
-                    children: [
-                      PastelIcon(icon, pastel, size: 76),
-                      const SizedBox(height: 8),
-                      Text(label, textAlign: TextAlign.center, style: t.bodySmall?.copyWith(fontWeight: FontWeight.w500)),
-                    ],
-                  ),
-              ],
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisSpacing: 14,
+                crossAxisSpacing: 8,
+                mainAxisExtent: 132,
+              ),
+              itemCount: milestones.length,
+              itemBuilder: (_, idx) {
+                final (icon, pastel, label, _) = milestones[idx];
+                return Column(
+                  children: [
+                    PastelIcon(icon, pastel, size: 76),
+                    const SizedBox(height: 8),
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodySmall?.copyWith(fontWeight: FontWeight.w500),
+                    ),
+                  ],
+                );
+              },
             ),
           ] else ...[
             AppCard(

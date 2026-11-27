@@ -241,6 +241,7 @@ class SessionNotifier extends Notifier<Session> {
     ref.invalidate(favoritePrayersProvider);
     ref.invalidate(aiCacheProvider);
     ref.invalidate(confessionListProvider);
+    ref.invalidate(chatHistoryProvider);
     ref.invalidate(readerMarksProvider);
     ref.invalidate(readingProgressProvider);
     super.state = const Session();
@@ -303,8 +304,8 @@ class JournalEntry {
     'mood': mood,
   };
   factory JournalEntry.fromJson(Map<String, Object?> j) => JournalEntry(
-    date: DateTime.parse(j['date']! as String),
-    text: j['text']! as String,
+    date: DateTime.tryParse(j['date'] as String? ?? '') ?? DateTime.now(),
+    text: j['text'] as String? ?? '',
     mood: j['mood'] as int? ?? 2,
   );
 }
@@ -355,8 +356,8 @@ class MyPrayer {
     'ai': aiGenerated,
   };
   factory MyPrayer.fromJson(Map<String, Object?> j) => MyPrayer(
-    title: j['title']! as String,
-    text: j['text']! as String,
+    title: j['title'] as String? ?? '',
+    text: j['text'] as String? ?? '',
     aiGenerated: j['ai'] as bool? ?? false,
   );
 }

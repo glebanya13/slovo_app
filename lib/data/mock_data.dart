@@ -143,8 +143,9 @@ List<BibleBook> newTestament(Tradition t) => _withText(t == Tradition.catholic
     : [..._gospelsActs, ..._catholicEpistles, ..._pauline, _rev]);
 
 BibleBook bookById(String id) {
-  final b = [..._otSynodal, ..._gospelsActs, ..._catholicEpistles, ..._pauline, _rev].firstWhere((b) => b.id == id);
-  return Bible.instance.hasBook(id) ? BibleBook(b.id, b.name, Bible.instance.chapterCount(id), deutero: b.deutero) : b;
+  final all = [..._otSynodal, ..._gospelsActs, ..._catholicEpistles, ..._pauline, _rev];
+  final b = all.firstWhere((b) => b.id == id, orElse: () => _gospelsActs.first);
+  return Bible.instance.hasBook(b.id) ? BibleBook(b.id, b.name, Bible.instance.chapterCount(b.id), deutero: b.deutero) : b;
 }
 
 /// Текст — Синодальный перевод с нумерацией псалмов по Септуагинте (LXX).
@@ -234,7 +235,7 @@ List<PrayerSection> prayerBook(Tradition t) => t == Tradition.catholic
       ];
 
 Prayer prayerById(String id) =>
-    [_ourFather, _jesusPrayer, _theotokos, _hailMary, _publican].firstWhere((p) => p.id == id);
+    [_ourFather, _jesusPrayer, _theotokos, _hailMary, _publican].firstWhere((p) => p.id == id, orElse: () => _ourFather);
 
 const monthGen = [
   'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',

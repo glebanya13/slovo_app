@@ -192,14 +192,8 @@ class _BibleScreenState extends ConsumerState<BibleScreen> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Синодальный перевод'),
-                  subtitle: const Text('73 книги, работает без интернета'),
+                  subtitle: const Text('66 книг (и неканонические в православной традиции), офлайн'),
                   trailing: Icon(PhosphorIconsRegular.check, color: context.colors.goldStrong),
-                ),
-                const ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  enabled: false,
-                  title: Text('Церковнославянский'),
-                  subtitle: Text('В следующей версии'),
                 ),
               ],
             ),

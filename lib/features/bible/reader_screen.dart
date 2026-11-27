@@ -46,7 +46,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     super.initState();
     _lastVerse = widget.verse ?? 1;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _saveProgress(_lastVerse);
+      if (chapterText(widget.bookId, widget.chapter, ref.read(sessionProvider).tradition) != null) {
+        _saveProgress(_lastVerse);
+      }
       final target = widget.verse;
       if (target != null) {
         final ctx = _verseKeys[target]?.currentContext;
@@ -125,14 +127,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   @override
   void dispose() {
     _saveDebounce?.cancel();
-    // Синхронно сохраняем позицию при уходе с экрана.
-    ref
-        .read(readingProgressProvider.notifier)
-        .save(
-          bookId: widget.bookId,
-          chapter: widget.chapter,
-          verse: _lastVerse,
-        );
+    // Синхронно сохраняем позицию при уходе с экрана, если глава существует.
+    if (chapterText(widget.bookId, widget.chapter, ref.read(sessionProvider).tradition) != null) {
+      ref
+          .read(readingProgressProvider.notifier)
+          .save(
+            bookId: widget.bookId,
+            chapter: widget.chapter,
+            verse: _lastVerse,
+          );
+    }
     _scroll.dispose();
     super.dispose();
   }
@@ -221,8 +225,34 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-                  itemCount: verses.length,
+                  itemCount: verses.length + 1,
                   itemBuilder: (context, i) {
+                    if (i == verses.length) {
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: Row(
+                          children: [
+                            if (widget.chapter > 1)
+                              Expanded(
+                                child: SecondaryButton(
+                                  label: 'Глава ${widget.chapter - 1}',
+                                  onPressed: () => context.pushReplacement('/read/${widget.bookId}/${widget.chapter - 1}'),
+                                ),
+                              ),
+                            if (widget.chapter > 1 && widget.chapter < book.chapters)
+                              const SizedBox(width: 12),
+                            if (widget.chapter < book.chapters)
+                              Expanded(
+                                child: PrimaryButton(
+                                  label: 'Глава ${widget.chapter + 1}',
+                                  icon: PhosphorIconsRegular.arrowRight,
+                                  onPressed: () => context.pushReplacement('/read/${widget.bookId}/${widget.chapter + 1}'),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    }
                     final v = verses[i];
                     return GestureDetector(
                       key: _verseKeys.putIfAbsent(v.n, GlobalKey.new),
@@ -236,7 +266,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: marks.highlights.contains(v.n)
-                              ? const Color(0xFFF6E3B5)
+                              ? c.gold.withValues(alpha: 0.24)
                               : (v.n == widget.verse
                                     ? c.gold.withValues(alpha: 0.12)
                                     : null),
@@ -513,13 +543,16 @@ class _VerseExplainSheetState extends ConsumerState<_VerseExplainSheet> {
         )
         .listen(
           (chunk) => _reveal?.add(chunk),
-          onError: (Object e) => setState(() {
-            _failed = true;
-            _loading = false;
-            _text = e is GeminiException
-                ? e.message
-                : 'Не удалось получить объяснение';
-          }),
+          onError: (Object e) {
+            if (!mounted) return;
+            setState(() {
+              _failed = true;
+              _loading = false;
+              _text = e is GeminiException
+                  ? e.message
+                  : 'Не удалось получить объяснение';
+            });
+          },
           onDone: () => _reveal?.markStreamDone(),
           cancelOnError: true,
         );
