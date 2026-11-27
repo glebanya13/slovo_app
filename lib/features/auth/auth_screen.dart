@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -44,10 +45,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     final name = user?.displayName?.trim().split(' ').first ?? '';
     n.update((s) => s.copyWith(name: s.name.isEmpty ? name : s.name));
     n.finishOnboarding(signedIn: user != null);
-    await rescheduleReminders(
-      session: ref.read(sessionProvider),
-      reminders: ref.read(localReminderProvider),
-      push: ref.read(pushServiceProvider),
+    unawaited(
+      rescheduleReminders(
+        session: ref.read(sessionProvider),
+        reminders: ref.read(localReminderProvider),
+        push: ref.read(pushServiceProvider),
+      ),
     );
     if (mounted) context.go('/today');
   }

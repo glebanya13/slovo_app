@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -32,22 +34,26 @@ class Account {
   /// После входа: подтянуть данные из Firestore и обновить профиль.
   Future<void> onSignedIn(User user) async {
     try {
-      await _store.attachCloud(user.uid);
+      await _store.attachCloud(user.uid).timeout(const Duration(seconds: 4));
       _reloadState();
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+    } catch (e) {
+      debugPrint('Firestore onSignedIn: $e');
+    }
+    unawaited(
+      FirebaseFirestore.instance.collection('users').doc(user.uid).set({
         'name': user.displayName,
         'email': user.email,
         'providers': [for (final p in user.providerData) p.providerId],
         'lastLoginAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    } catch (e) {
-      debugPrint('Firestore onSignedIn: $e');
-    }
-    try {
-      await _ref.read(pushServiceProvider).saveToken();
-    } catch (e) {
-      debugPrint('Push saveToken: $e');
-    }
+      }, SetOptions(merge: true)).catchError((Object e) {
+        debugPrint('Firestore profile update: $e');
+      }),
+    );
+    unawaited(
+      _ref.read(pushServiceProvider).saveToken().catchError((Object e) {
+        debugPrint('Push saveToken: $e');
+      }),
+    );
   }
 
   /// При запуске: если человек уже вошёл — подключить облако и уведомления.

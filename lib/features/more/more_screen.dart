@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +20,9 @@ class MoreScreen extends ConsumerWidget {
     final journal = ref.watch(journalProvider).length;
     final prayers = ref.watch(myPrayersProvider).length;
     final bookmarks = ref.watch(readerMarksProvider).values.where((m) => m.bookmarked).length;
+    final fbUser = FirebaseAuth.instance.currentUser;
+    final profileName = s.name.isNotEmpty ? s.name : (fbUser?.displayName?.trim() ?? '');
+    final profileEmail = fbUser?.email?.trim() ?? '';
 
     return Scaffold(
       body: SafeArea(
@@ -44,7 +48,11 @@ class MoreScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(s.isGuest ? 'Гость' : (s.name.isEmpty ? 'Мой профиль' : s.name), style: t.headlineSmall),
+                      Text(s.isGuest ? 'Гость' : (profileName.isEmpty ? 'Мой профиль' : profileName), style: t.headlineSmall),
+                      if (!s.isGuest && profileEmail.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(profileEmail, style: t.bodySmall?.copyWith(color: c.textMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ],
                       const SizedBox(height: 4),
                       Text('Иду вместе с Богом', style: t.bodyMedium?.copyWith(color: c.textMuted)),
                       const SizedBox(height: 2),
