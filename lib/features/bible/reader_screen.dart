@@ -34,7 +34,7 @@ class ReaderScreen extends ConsumerStatefulWidget {
 }
 
 class _ReaderScreenState extends ConsumerState<ReaderScreen> {
-  double _scale = 1;
+  late double _scale = ref.read(sessionProvider).readerScale.clamp(0.85, 1.6);
   final _scroll = ScrollController();
   final _verseKeys = <int, GlobalKey>{};
   int _lastVerse = 1;
@@ -378,6 +378,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 onChanged: (v) {
                   setSheet(() {});
                   setState(() => _scale = v);
+                  ref.read(sessionProvider.notifier).update((s) => s.copyWith(readerScale: v));
                 },
               ),
             ],

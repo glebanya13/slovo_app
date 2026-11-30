@@ -106,6 +106,11 @@ class _EveningReflectionScreenState extends ConsumerState<EveningReflectionScree
                         const SizedBox(height: 12),
                         Row(
                           children: [
+                            if (_step > 0)
+                              TextButton(
+                                onPressed: () => setState(() => _step--),
+                                child: const Text('Назад'),
+                              ),
                             TextButton(
                               onPressed: () => _step == _questions.length - 1 ? _finish() : setState(() => _step++),
                               child: const Text('Пропустить'),

@@ -20,6 +20,13 @@ class _BibleScreenState extends ConsumerState<BibleScreen> {
   int _tab = 0;
   bool? _oldTestament; // null — показано «Популярное»
   String _query = '';
+  final _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +58,25 @@ class _BibleScreenState extends ConsumerState<BibleScreen> {
           SegmentedTabs(labels: const ['Читать', 'Закладки'], index: _tab, onChanged: (i) => setState(() => _tab = i)),
           const SizedBox(height: 16),
           if (_tab == 0) ...[
-            SearchField(hint: 'Поиск в Библии...', onSubmitted: (q) => setState(() => _query = q.trim())),
+            SearchField(
+              controller: _searchCtrl,
+              hint: 'Поиск в Библии...',
+              onChanged: (q) {
+                final t = q.trim();
+                if (t.isEmpty || t.length >= 3) setState(() => _query = t);
+              },
+              onSubmitted: (q) => setState(() => _query = q.trim()),
+              suffixIcon: _query.isNotEmpty
+                  ? IconButton(
+                      tooltip: 'Очистить',
+                      icon: Icon(PhosphorIconsRegular.x, size: 18, color: c.textMuted),
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() => _query = '');
+                      },
+                    )
+                  : null,
+            ),
             const SizedBox(height: 16),
             if (_query.isNotEmpty) ...[
               Row(children: [

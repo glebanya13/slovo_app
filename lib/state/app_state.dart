@@ -54,6 +54,7 @@ class Session {
     this.morningMinute = 0,
     this.eveningHour = 21,
     this.eveningMinute = 0,
+    this.readerScale = 1.0,
   });
 
   final bool onboarded;
@@ -92,6 +93,7 @@ class Session {
   final int morningMinute;
   final int eveningHour;
   final int eveningMinute;
+  final double readerScale;
 
   bool get isGuest => !signedIn;
 
@@ -123,6 +125,7 @@ class Session {
     int? morningMinute,
     int? eveningHour,
     int? eveningMinute,
+    double? readerScale,
   }) => Session(
     onboarded: onboarded ?? this.onboarded,
     signedIn: signedIn ?? this.signedIn,
@@ -145,6 +148,7 @@ class Session {
     morningMinute: morningMinute ?? this.morningMinute,
     eveningHour: eveningHour ?? this.eveningHour,
     eveningMinute: eveningMinute ?? this.eveningMinute,
+    readerScale: readerScale ?? this.readerScale,
   );
 
   Map<String, Object?> toJson() => {
@@ -170,6 +174,7 @@ class Session {
     'morningMinute': morningMinute,
     'eveningHour': eveningHour,
     'eveningMinute': eveningMinute,
+    'readerScale': readerScale,
   };
 
   factory Session.fromJson(Map<String, Object?> j) => Session(
@@ -195,6 +200,7 @@ class Session {
     morningMinute: j['morningMinute'] as int? ?? 0,
     eveningHour: j['eveningHour'] as int? ?? 21,
     eveningMinute: j['eveningMinute'] as int? ?? 0,
+    readerScale: (j['readerScale'] as num?)?.toDouble() ?? 1.0,
   );
 }
 

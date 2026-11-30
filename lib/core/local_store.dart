@@ -26,7 +26,7 @@ class LocalStore {
   );
 
   /// Ключи защищённых данных — читаются один раз при запуске.
-  static const secureKeys = ['journal', 'confession_list'];
+  static const secureKeys = ['journal', 'confession_list', 'my_prayers', 'ai_cache'];
 
   /// Все ключи данных пользователя, которые синхронизируются с Firestore.
   static const syncedKeys = ['session', 'practices', 'journal', 'my_prayers', 'reader_marks', 'reading_progress', 'favorite_prayers'];
@@ -49,7 +49,15 @@ class LocalStore {
           // Keychain переживает удаление приложения на iOS — очищаем при чистой установке.
           await _secureOptions.delete(key: k);
         } else {
-          final v = await _secureOptions.read(key: k);
+          var v = await _secureOptions.read(key: k);
+          if (v == null) {
+            final legacy = prefs.getString(k);
+            if (legacy != null) {
+              await _secureOptions.write(key: k, value: legacy);
+              await prefs.remove(k);
+              v = legacy;
+            }
+          }
           if (v != null) cache[k] = v;
         }
       } catch (_) {

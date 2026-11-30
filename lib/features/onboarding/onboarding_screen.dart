@@ -39,7 +39,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   void _next() {
     if (_index == _steps - 1) {
-      context.go('/auth');
+      context.go('/auth?signIn=1');
       return;
     }
     _page.nextPage(

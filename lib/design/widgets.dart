@@ -655,15 +655,18 @@ class SegmentedTabs extends StatelessWidget {
 
 /// Поле поиска на бежевом фоне (макет, экран 6).
 class SearchField extends StatelessWidget {
-  const SearchField({super.key, required this.hint, this.onSubmitted, this.onChanged});
+  const SearchField({super.key, required this.hint, this.controller, this.onSubmitted, this.onChanged, this.suffixIcon});
   final String hint;
+  final TextEditingController? controller;
   final ValueChanged<String>? onSubmitted;
   final ValueChanged<String>? onChanged;
+  final Widget? suffixIcon;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return TextField(
+      controller: controller,
       onSubmitted: onSubmitted,
       onChanged: onChanged,
       textInputAction: TextInputAction.search,
@@ -671,6 +674,7 @@ class SearchField extends StatelessWidget {
         hintText: hint,
         fillColor: c.chip,
         prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass, color: c.textMuted),
+        suffixIcon: suffixIcon,
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
       ),

@@ -17,7 +17,8 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 /// AUTH-01 — вход: гостевое чтение первым, синхронизация — вторично.
 class AuthScreen extends ConsumerStatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({super.key, this.initialSignIn = false});
+  final bool initialSignIn;
 
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -27,7 +28,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   String? _busy; // 'email' | 'register' | 'apple' | 'google'
-  bool _showSignIn = false;
+  late bool _showSignIn = widget.initialSignIn;
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
@@ -109,6 +111,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       bool obscure = false,
       TextInputType? type,
       List<String>? hints,
+      Widget? suffix,
     }) =>
         TextField(
           controller: ctrl,
@@ -119,6 +122,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           decoration: InputDecoration(
             hintText: hint,
             prefixIcon: Icon(icon, color: c.textMuted, size: 21),
+            suffixIcon: suffix,
           ),
         );
 
@@ -165,7 +169,22 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   const SizedBox(height: AppSpace.md),
                   field(_email, 'Email', PhosphorIconsRegular.at, type: TextInputType.emailAddress, hints: const [AutofillHints.email]),
                   const SizedBox(height: AppSpace.md),
-                  field(_password, 'Пароль', PhosphorIconsRegular.lock, obscure: true, hints: const [AutofillHints.password]),
+                  field(
+                    _password,
+                    'Пароль',
+                    PhosphorIconsRegular.lock,
+                    obscure: _obscurePassword,
+                    hints: const [AutofillHints.password],
+                    suffix: IconButton(
+                      tooltip: _obscurePassword ? 'Показать пароль' : 'Скрыть пароль',
+                      icon: Icon(
+                        _obscurePassword ? PhosphorIconsRegular.eye : PhosphorIconsRegular.eyeSlash,
+                        color: c.textMuted,
+                        size: 20,
+                      ),
+                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                    ),
+                  ),
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(

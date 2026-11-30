@@ -63,7 +63,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/', builder: (_, _) => const SplashScreen()), // ONB-01
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()), // ONB-02..06
-      GoRoute(path: '/auth', builder: (_, _) => const AuthScreen()), // AUTH-01
+      GoRoute(path: '/auth', builder: (_, s) => AuthScreen(initialSignIn: s.uri.queryParameters['signIn'] == '1')), // AUTH-01
       GoRoute(path: '/lock', builder: (_, _) => const LockScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => AppShell(shell: shell),

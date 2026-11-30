@@ -163,9 +163,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> with SingleTickerProv
                         icon: PhosphorIconsRegular.bookOpen,
                         label: 'Библия',
                         pastel: Pastel.peach,
-                        onTap: () => last == null
-                            ? context.go('/bible')
-                            : context.push('/read/${last.bookId}/${last.chapter}?v=${last.verse}'),
+                        onTap: () => context.go('/bible'),
                       ),
                     ),
                     Expanded(child: ActionTile(icon: PhosphorIconsRegular.flame, label: 'Молитва', pastel: Pastel.mint, onTap: () => context.go('/prayer'))),
