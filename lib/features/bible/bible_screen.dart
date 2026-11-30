@@ -147,21 +147,22 @@ class _BibleScreenState extends ConsumerState<BibleScreen> {
             GroupCard(
               children: [
                 for (final e in ref.watch(readerMarksProvider).entries)
-                  ListRowCard(
-                    leading: PastelIcon(
-                      e.value.bookmarked ? PhosphorIconsRegular.bookmarkSimple : (e.value.liked ? PhosphorIconsRegular.heart : PhosphorIconsRegular.paintBrush),
-                      e.value.bookmarked ? Pastel.honey : (e.value.liked ? Pastel.rose : Pastel.sand),
-                      size: 42,
-                      square: true,
+                  if (e.key.split(':').length == 2 && int.tryParse(e.key.split(':')[1]) != null)
+                    ListRowCard(
+                      leading: PastelIcon(
+                        e.value.bookmarked ? PhosphorIconsRegular.bookmarkSimple : (e.value.liked ? PhosphorIconsRegular.heart : PhosphorIconsRegular.paintBrush),
+                        e.value.bookmarked ? Pastel.honey : (e.value.liked ? Pastel.rose : Pastel.sand),
+                        size: 42,
+                        square: true,
+                      ),
+                      title: chapterTitle(bookById(e.key.split(':')[0]), int.parse(e.key.split(':')[1]), tradition),
+                      subtitle: [
+                        if (e.value.bookmarked) 'закладка',
+                        if (e.value.liked) 'нравится',
+                        if (e.value.highlights.isNotEmpty) 'выделено стихов: ${e.value.highlights.length}',
+                      ].join(' · '),
+                      onTap: () => context.push('/read/${e.key.replaceAll(':', '/')}'),
                     ),
-                    title: chapterTitle(bookById(e.key.split(':')[0]), int.parse(e.key.split(':')[1]), tradition),
-                    subtitle: [
-                      if (e.value.bookmarked) 'закладка',
-                      if (e.value.liked) 'нравится',
-                      if (e.value.highlights.isNotEmpty) 'выделено стихов: ${e.value.highlights.length}',
-                    ].join(' · '),
-                    onTap: () => context.push('/read/${e.key.replaceAll(':', '/')}'),
-                  ),
               ],
             ),
           ] else ...[

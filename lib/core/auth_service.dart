@@ -102,7 +102,10 @@ class AuthService {
   /// Полное удаление аккаунта (требование App Store 5.1.1(v)).
   /// Сначала переаутентифицирует, затем вызывает [beforeDelete] (пока токен ещё валиден),
   /// после чего отзывает токен Apple и удаляет аккаунт Firebase.
-  Future<void> deleteAccount({Future<void> Function()? beforeDelete}) async {
+  Future<void> deleteAccount({
+    Future<void> Function()? beforeDelete,
+    Future<String?> Function()? promptPassword,
+  }) async {
     final user = _auth.currentUser;
     if (user == null) return;
     final providers = user.providerData.map((p) => p.providerId).toSet();
@@ -129,12 +132,17 @@ class AuthService {
       appleAuthCode = apple.authorizationCode;
     } else if (providers.contains('google.com')) {
       await user.reauthenticateWithCredential(await _googleCredential());
+    } else if (providers.contains('password') && user.email != null && promptPassword != null) {
+      final password = await promptPassword();
+      if (password == null || password.isEmpty) throw AuthCancelled();
+      await user.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: user.email!, password: password),
+      );
     }
     if (beforeDelete != null) await beforeDelete();
     if (appleAuthCode != null) {
       await _auth.revokeTokenWithAuthorizationCode(appleAuthCode);
     }
-    // Для входа по email Firebase может попросить недавний вход — см. authErrorText.
     await user.delete();
     if (_googleReady) await GoogleSignIn.instance.signOut();
   }

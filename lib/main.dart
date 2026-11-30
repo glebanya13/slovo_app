@@ -13,6 +13,7 @@ import 'core/biometric_service.dart';
 import 'core/local_reminders.dart';
 import 'core/local_store.dart';
 import 'data/bible.dart';
+import 'design/widgets.dart';
 import 'firebase_options.dart';
 import 'router/router.dart';
 import 'state/app_state.dart';
@@ -46,6 +47,8 @@ class SlovoApp extends ConsumerStatefulWidget {
 }
 
 class _SlovoAppState extends ConsumerState<SlovoApp> with WidgetsBindingObserver {
+  bool _obscureInSwitcher = false;
+
   @override
   void initState() {
     super.initState();
@@ -85,12 +88,17 @@ class _SlovoAppState extends ConsumerState<SlovoApp> with WidgetsBindingObserver
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Только paused: inactive срабатывает и при системном Face ID-диалоге.
-    if (state == AppLifecycleState.paused) {
-      if (ref.read(sessionProvider).appLock) {
+    final appLock = ref.read(sessionProvider).appLock;
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
+      if (appLock && ref.read(appUnlockedProvider) && !_obscureInSwitcher) {
+        setState(() => _obscureInSwitcher = true);
+      }
+      // Только paused блокирует сессию: inactive срабатывает и при системном Face ID-диалоге.
+      if (state == AppLifecycleState.paused && appLock) {
         ref.read(appUnlockedProvider.notifier).lock();
       }
     } else if (state == AppLifecycleState.resumed) {
+      if (_obscureInSwitcher) setState(() => _obscureInSwitcher = false);
       final session = ref.read(sessionProvider);
       if (session.onboarded && session.appLock && !ref.read(appUnlockedProvider)) {
         final router = ref.read(routerProvider);
@@ -114,6 +122,17 @@ class _SlovoAppState extends ConsumerState<SlovoApp> with WidgetsBindingObserver
       supportedLocales: const [Locale('ru'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) {
+        if (!_obscureInSwitcher) return child ?? const SizedBox.shrink();
+        return Stack(
+          children: [
+            ?child,
+            const Positioned.fill(
+              child: DawnBackground(child: Center(child: CrossMark(size: 64))),
+            ),
+          ],
+        );
+      },
     );
   }
 }

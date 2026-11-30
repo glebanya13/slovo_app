@@ -120,11 +120,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       runSpacing: 8,
                       children: [
                         for (final k in marks.keys)
-                          Chip(
-                            label: Text(chapterTitle(bookById(k.split(':')[0]), int.parse(k.split(':')[1]), s.tradition)),
-                            backgroundColor: c.surfaceWarm,
-                            side: BorderSide.none,
-                          ),
+                          if (k.split(':').length == 2 && int.tryParse(k.split(':')[1]) != null)
+                            Chip(
+                              label: Text(chapterTitle(bookById(k.split(':')[0]), int.parse(k.split(':')[1]), s.tradition)),
+                              backgroundColor: c.surfaceWarm,
+                              side: BorderSide.none,
+                            ),
                       ],
                     ),
                 ],

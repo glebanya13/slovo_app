@@ -84,11 +84,12 @@ class Account {
   }
 
   /// Удаление аккаунта и всех данных в Firestore (App Store 5.1.1(v)).
-  Future<void> deleteAccount() async {
+  Future<void> deleteAccount({Future<String?> Function()? promptPassword}) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       await _ref.read(authServiceProvider).deleteAccount(
         beforeDelete: () => _store.deleteCloudData(user.uid),
+        promptPassword: promptPassword,
       );
     }
     await _ref.read(pushServiceProvider).reset();

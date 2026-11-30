@@ -16,7 +16,8 @@ class ChaptersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final tradition = ref.watch(sessionProvider).tradition;
-    final book = [...oldTestament(tradition), ...newTestament(tradition)].firstWhere((b) => b.id == bookId);
+    final book = [...oldTestament(tradition), ...newTestament(tradition)]
+        .firstWhere((b) => b.id == bookId, orElse: () => bookById(bookId));
 
     return Scaffold(
       appBar: appHeader(context, book.name),

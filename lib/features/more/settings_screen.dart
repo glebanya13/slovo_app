@@ -491,7 +491,9 @@ class SettingsScreen extends ConsumerWidget {
       return;
     }
     try {
-      await ref.read(accountProvider).deleteAccount();
+      await ref.read(accountProvider).deleteAccount(
+        promptPassword: () => _askPassword(context),
+      );
       if (context.mounted) context.go('/');
     } on AuthCancelled {
       // Пользователь отменил подтверждение входа.
@@ -504,6 +506,53 @@ class SettingsScreen extends ConsumerWidget {
         );
       }
     }
+  }
+
+  Future<String?> _askPassword(BuildContext context) async {
+    if (!context.mounted) return null;
+    final ctrl = TextEditingController();
+    final pwd = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            8,
+            24,
+            MediaQuery.viewInsetsOf(sheet).bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Подтвердите пароль', style: sheet.text.titleLarge),
+              const SizedBox(height: 8),
+              Text(
+                'Для удаления аккаунта введите текущий пароль.',
+                style: sheet.text.bodyMedium?.copyWith(color: sheet.colors.textMuted),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctrl,
+                obscureText: true,
+                autofocus: true,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(hintText: 'Пароль'),
+                onSubmitted: (v) => Navigator.pop(sheet, v),
+              ),
+              const SizedBox(height: 16),
+              PrimaryButton(
+                label: 'Подтвердить и удалить',
+                onPressed: () => Navigator.pop(sheet, ctrl.text),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    ctrl.dispose();
+    return pwd;
   }
 
   void _pickVoice(

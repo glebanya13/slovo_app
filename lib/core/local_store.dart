@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Хранилище данных пользователя.
@@ -94,20 +96,22 @@ class LocalStore {
   }
 
   /// Подключение облака после входа.
-  /// Если в облаке уже есть данные — они заменяют локальные (другой телефон).
-  /// Если облако пустое — туда загружаются локальные данные гостя.
+  /// Если в облаке уже есть данные — они заменяют локальные по своим ключам;
+  /// отсутствующие в облаке локальные данные гостя загружаются в Firestore.
   Future<void> attachCloud(String uid) async {
     _uid = uid;
     final snap = await _cloud(uid).get();
-    if (snap.docs.isEmpty) {
-      for (final key in syncedKeys) {
-        final v = readJson(key);
-        if (v != null) await writeJson(key, v);
-      }
-      return;
-    }
+    final cloudKeys = <String>{};
     for (final doc in snap.docs) {
-      if (syncedKeys.contains(doc.id)) await _writeLocal(doc.id, doc.data()['value']);
+      if (syncedKeys.contains(doc.id)) {
+        cloudKeys.add(doc.id);
+        await _writeLocal(doc.id, doc.data()['value']);
+      }
+    }
+    for (final key in syncedKeys) {
+      if (cloudKeys.contains(key)) continue;
+      final v = readJson(key);
+      if (v != null) await writeJson(key, v);
     }
   }
 
@@ -129,6 +133,10 @@ class LocalStore {
     for (final k in secureKeys) {
       await _secure.delete(key: k);
     }
+    try {
+      final ttsDir = Directory('${(await getApplicationCacheDirectory()).path}/tts');
+      if (await ttsDir.exists()) await ttsDir.delete(recursive: true);
+    } catch (_) {}
   }
 }
 
