@@ -113,13 +113,17 @@ async function handleGemini(request, env) {
   }
   const model = ALLOWED_GEMINI_MODELS.has(body.model) ? body.model : 'gemini-2.5-flash';
   const genCfg = body.generationConfig && typeof body.generationConfig === 'object' ? body.generationConfig : {};
-  const maxOutputTokens = Math.min(Math.max(Number(genCfg.maxOutputTokens) || 1200, 64), 1200);
+  const maxOutputTokens = Math.min(Math.max(Number(genCfg.maxOutputTokens) || 2400, 64), 4096);
   const temperature = Math.min(Math.max(Number(genCfg.temperature) || 0.6, 0), 1.5);
 
   const upstreamBody = {
     ...(body.systemInstruction ? { systemInstruction: body.systemInstruction } : {}),
     contents: body.contents,
-    generationConfig: { temperature, maxOutputTokens },
+    generationConfig: {
+      temperature,
+      maxOutputTokens,
+      thinkingConfig: { thinkingBudget: 0 },
+    },
   };
 
   const url =

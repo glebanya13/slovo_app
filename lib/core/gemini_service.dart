@@ -87,7 +87,8 @@ class GeminiService {
         ],
         'generationConfig': {
           'temperature': 0.6,
-          'maxOutputTokens': 1200,
+          'maxOutputTokens': 2400,
+          'thinkingConfig': {'thinkingBudget': 0},
         },
         'model': _model,
       };
