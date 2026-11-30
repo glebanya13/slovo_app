@@ -401,8 +401,9 @@ class QuoteCard extends StatelessWidget {
       onTap: onTap,
       padding: const EdgeInsets.fromLTRB(22, 18, 22, 16),
       child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          Positioned(left: -6, top: -6, child: Icon(PhosphorIconsRegular.quotes, size: 18, color: c.gold.withValues(alpha: 0.7))),
+          Positioned(left: -4, top: -4, child: Icon(PhosphorIconsRegular.quotes, size: 18, color: c.gold.withValues(alpha: 0.7))),
           Column(
             children: [
               const SizedBox(height: 4),
