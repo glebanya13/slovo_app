@@ -21,10 +21,45 @@ void showSnack(BuildContext context, String text) {
     ..showSnackBar(SnackBar(content: Text(text)));
 }
 
-Future<void> shareText(String text, {String? subject}) async {
+Rect _shareOrigin(BuildContext? context) {
+  if (context != null && context.mounted) {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box != null && box.hasSize && box.size.width > 0 && box.size.height > 0) {
+      return box.localToGlobal(Offset.zero) & box.size;
+    }
+    final size = MediaQuery.maybeSizeOf(context);
+    if (size != null && size.width > 0 && size.height > 0) {
+      return Rect.fromCenter(
+        center: Offset(size.width / 2, size.height / 2),
+        width: 1,
+        height: 1,
+      );
+    }
+  }
+  return const Rect.fromLTWH(100, 100, 1, 1);
+}
+
+Future<void> shareText(
+  String text, {
+  String? subject,
+  BuildContext? context,
+}) async {
   final t = text.trim();
   if (t.isEmpty) return;
-  await SharePlus.instance.share(ShareParams(text: t, subject: subject));
+  try {
+    await SharePlus.instance.share(
+      ShareParams(
+        text: t,
+        subject: subject,
+        sharePositionOrigin: _shareOrigin(context),
+      ),
+    );
+  } catch (_) {
+    await Clipboard.setData(ClipboardData(text: t));
+    if (context != null && context.mounted) {
+      showSnack(context, 'Скопировано в буфер обмена');
+    }
+  }
 }
 
 Future<void> copyText(BuildContext context, String text) async {
@@ -73,6 +108,7 @@ Future<void> openStoreListing(BuildContext context) async {
 }
 
 Future<void> exportUserData(BuildContext context, WidgetRef ref) async {
+  final origin = _shareOrigin(context);
   final store = ref.read(localStoreProvider);
   final payload = <String, Object?>{
     'exportedAt': DateTime.now().toIso8601String(),
@@ -90,6 +126,7 @@ Future<void> exportUserData(BuildContext context, WidgetRef ref) async {
   await SharePlus.instance.share(ShareParams(
     files: [XFile(file.path, mimeType: 'application/json')],
     subject: 'Экспорт данных Слово',
+    sharePositionOrigin: origin,
   ));
   if (context.mounted) showSnack(context, 'Экспорт готов');
 }

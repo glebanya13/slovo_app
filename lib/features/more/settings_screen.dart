@@ -181,6 +181,7 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => shareText(
                   '${AppBrand.name} — чтение Библии, молитвы и спокойные ответы на вопросы веры.',
                   subject: AppBrand.name,
+                  context: context,
                 ),
               ),
               SettingsTile(
