@@ -458,6 +458,7 @@ class SettingsScreen extends ConsumerWidget {
   static String _short(Tradition t) => switch (t) {
     Tradition.orthodox => 'Православие',
     Tradition.catholic => 'Католицизм',
+    Tradition.protestant => 'Протестантизм',
     Tradition.exploring => 'Изучаю',
     Tradition.undecided => 'Не выбрана',
   };

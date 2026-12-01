@@ -10,6 +10,7 @@ import '../../core/app_actions.dart';
 import '../../core/connectivity.dart';
 import '../../core/gemini_service.dart';
 import '../../core/smooth_stream.dart';
+import '../../data/mock_data.dart';
 import '../../design/listen_sheet.dart';
 import '../../design/widgets.dart';
 import '../../state/app_state.dart';
@@ -459,10 +460,36 @@ class _AiBubble extends StatelessWidget {
   final VoidCallback onSpeak;
   final VoidCallback onSave;
 
+  List<(String, String)> _followUpsFor(String text, List<BibleRef> refs) {
+    final lower = text.toLowerCase();
+    final isPrayer = lower.contains('аминь') || lower.contains('господи') && lower.contains('молитв');
+    if (isPrayer) {
+      return const [
+        ('Ещё молитвы', 'Предложи ещё 2–3 другие молитвы по этой же теме.'),
+        ('Цитаты из Библии', 'Какие места из Священного Писания поддерживают эту молитву? Приведи 2–3 ссылки.'),
+        ('Объясни смысл', 'Кратко объясни смысл и духовное значение этой молитвы.'),
+      ];
+    }
+    if (refs.isNotEmpty) {
+      return const [
+        ('Объясни проще', 'Объясни этот ответ ещё проще, короткими словами.'),
+        ('По Катехизису', 'Что об этом говорится в Катехизисе и учении Церкви?'),
+        ('Молитва по теме', 'Составь короткую личную молитву по этой теме.'),
+      ];
+    }
+    return const [
+      ('Цитаты из Библии', 'Какие цитаты из Библии относятся к этому вопросу? Приведи 2–3 точных места.'),
+      ('Объясни проще', 'Объясни это проще и нагляднее.'),
+      ('По Катехизису', 'Как это раскрывается в Катехизисе и церковном учении?'),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
+    final refs = msg.done && !msg.failed ? parseBibleRefs(msg.text) : const <BibleRef>[];
+    final followUps = msg.done && !msg.failed ? _followUpsFor(msg.text, refs) : const <(String, String)>[];
     return Container(
       margin: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
       padding: const EdgeInsets.all(14),
@@ -545,6 +572,28 @@ class _AiBubble extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 12),
+            if (refs.isNotEmpty) ...[
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final r in refs)
+                    ActionChip(
+                      avatar: Icon(PhosphorIconsRegular.bookOpen, size: 15, color: c.goldStrong),
+                      label: Text(r.label),
+                      labelStyle: t.bodySmall?.copyWith(color: c.goldStrong, fontWeight: FontWeight.w600),
+                      backgroundColor: c.surfaceWarm,
+                      side: BorderSide(color: c.gold.withValues(alpha: 0.35)),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {
+                        final q = r.verse != null ? '?v=${r.verse}' : '';
+                        context.push('/read/${r.bookId}/${r.chapter}$q');
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+            ],
             AnimatedOpacity(
               opacity: 1,
               duration: const Duration(milliseconds: 280),
@@ -555,13 +604,8 @@ class _AiBubble extends StatelessWidget {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      for (final f in const [
-                        'Объясни проще',
-                        'Что говорит Библия?',
-                        'Традиция',
-                        'Как применить в жизни?',
-                      ])
-                        SoftChip(label: f, onTap: () => onFollowUp(f)),
+                      for (final (label, prompt) in followUps)
+                        SoftChip(label: label, onTap: () => onFollowUp(prompt)),
                     ],
                   ),
                   const SizedBox(height: 6),

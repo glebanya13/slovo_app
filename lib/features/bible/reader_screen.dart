@@ -185,6 +185,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   ref,
                   title: title,
                   text: vs.map((v) => v.text).join(' '),
+                  onAskAi: () => context.push(
+                    '/chat?q=${Uri.encodeComponent('Объясни: $title')}',
+                  ),
                 );
               }
             },

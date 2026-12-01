@@ -245,3 +245,55 @@ const monthGen = [
 const weekdays = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
 
 String formatDate(DateTime d) => '${d.day} ${monthGen[d.month - 1]}, ${weekdays[d.weekday - 1]}';
+
+class BibleRef {
+  const BibleRef({required this.label, required this.bookId, required this.chapter, this.verse});
+  final String label;
+  final String bookId;
+  final int chapter;
+  final int? verse;
+}
+
+const _refAliases = <String, String>{
+  'быт': 'gen', 'исх': 'exod', 'лев': 'lev', 'чис': 'num', 'втор': 'deut',
+  'нав': 'josh', 'суд': 'judg', 'руф': 'ruth', '1 цар': '1sam', '2 цар': '2sam',
+  '3 цар': '1kgs', '4 цар': '2kgs', '1 пар': '1chr', '2 пар': '2chr',
+  'езд': 'ezra', 'нее': 'neh', 'неем': 'neh', 'есф': 'esth', 'иов': 'job',
+  'пс': 'ps', 'притч': 'prov', 'прит': 'prov', 'еккл': 'eccl', 'песн': 'song',
+  'ис': 'isa', 'иер': 'jer', 'плач': 'lam', 'иез': 'ezek', 'дан': 'dan',
+  'ос': 'hos', 'иоил': 'joel', 'ам': 'amos', 'авд': 'obad', 'ион': 'jonah',
+  'мих': 'mic', 'наум': 'nah', 'авв': 'hab', 'соф': 'zeph', 'агг': 'hag',
+  'зах': 'zech', 'мал': 'mal',
+  'мф': 'matt', 'матф': 'matt', 'мк': 'mark', 'марк': 'mark',
+  'лк': 'luke', 'лук': 'luke', 'ин': 'john', 'иоан': 'john', 'деян': 'acts',
+  'иак': 'jas', '1 пет': '1pet', '2 пет': '2pet',
+  '1 ин': '1john', '2 ин': '2john', '3 ин': '3john', 'иуд': 'jude',
+  'рим': 'rom', '1 кор': '1cor', '2 кор': '2cor', 'гал': 'gal',
+  'еф': 'eph', 'флп': 'phil', 'фил': 'phil', 'кол': 'col',
+  '1 фес': '1thess', '2 фес': '2thess', '1 тим': '1tim', '2 тим': '2tim',
+  'тит': 'titus', 'флм': 'phlm', 'евр': 'heb', 'откр': 'rev',
+};
+
+final _refPattern = RegExp(
+  r'((?:[1-4]\s*)?[А-ЯЁ][а-яё]+)\.?\s+(\d{1,3})(?::(\d{1,3}))?',
+);
+
+/// Извлекает уникальные ссылки на Библию из текста ответа AI (например, «Мф 5:44»).
+List<BibleRef> parseBibleRefs(String text) {
+  final out = <BibleRef>[];
+  final seen = <String>{};
+  for (final m in _refPattern.allMatches(text)) {
+    final rawBook = (m.group(1) ?? '').replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
+    final bookId = _refAliases[rawBook];
+    if (bookId == null) continue;
+    final ch = int.tryParse(m.group(2) ?? '');
+    if (ch == null || ch < 1) continue;
+    final v = m.group(3) != null ? int.tryParse(m.group(3)!) : null;
+    final label = v != null ? '${m.group(1)} $ch:$v' : '${m.group(1)} $ch';
+    final key = '$bookId:$ch:${v ?? 0}';
+    if (!seen.add(key)) continue;
+    out.add(BibleRef(label: label, bookId: bookId, chapter: ch, verse: v));
+    if (out.length >= 4) break;
+  }
+  return out;
+}

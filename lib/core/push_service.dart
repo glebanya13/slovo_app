@@ -31,6 +31,7 @@ class PushService {
   static const _allTraditionTopics = [
     'orthodox',
     'catholic',
+    'protestant',
     'exploring',
     'undecided',
   ];

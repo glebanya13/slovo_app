@@ -18,6 +18,7 @@ Future<void> showListenSheet(
   WidgetRef ref, {
   required String title,
   required String text,
+  VoidCallback? onAskAi,
 }) async {
   if (!await ensureAiConsent(context, ref)) return;
   if (!context.mounted) return;
@@ -27,14 +28,15 @@ Future<void> showListenSheet(
     useSafeArea: true,
     // Иначе на широких экранах Material сжимает шторку в «квадрат» по центру.
     constraints: const BoxConstraints(maxWidth: double.infinity),
-    builder: (_) => _ListenSheet(title: title, text: text),
+    builder: (_) => _ListenSheet(title: title, text: text, onAskAi: onAskAi),
   );
 }
 
 class _ListenSheet extends ConsumerStatefulWidget {
-  const _ListenSheet({required this.title, required this.text});
+  const _ListenSheet({required this.title, required this.text, this.onAskAi});
   final String title;
   final String text;
+  final VoidCallback? onAskAi;
 
   @override
   ConsumerState<_ListenSheet> createState() => _ListenSheetState();
@@ -306,6 +308,17 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
                     ),
                 ],
               ),
+              if (widget.onAskAi != null) ...[
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    widget.onAskAi!();
+                  },
+                  icon: Icon(PhosphorIconsRegular.sparkle, size: 18, color: c.goldStrong),
+                  label: Text('Обсудить с AI', style: TextStyle(color: c.goldStrong)),
+                ),
+              ],
             ],
           ],
         ),

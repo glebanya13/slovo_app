@@ -4,12 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/local_store.dart';
 
-enum Tradition { orthodox, catholic, exploring, undecided }
+enum Tradition { orthodox, catholic, protestant, exploring, undecided }
 
 extension TraditionX on Tradition {
   String get title => switch (this) {
     Tradition.orthodox => 'Православие',
     Tradition.catholic => 'Католицизм',
+    Tradition.protestant => 'Протестантизм',
     Tradition.exploring => 'Изучаю христианство',
     Tradition.undecided => 'Пока не определился',
   };
@@ -19,6 +20,8 @@ extension TraditionX on Tradition {
       'Синодальный перевод, юлианский календарь, православный молитвослов',
     Tradition.catholic =>
       'Католический канон, литургический календарь, Катехизис',
+    Tradition.protestant =>
+      '66 канонических книг Писания, ответы с опорой на Библию',
     Tradition.exploring => 'Общехристианские ответы, где нужно — обе позиции',
     Tradition.undecided => 'Можно выбрать позже в настройках',
   };
