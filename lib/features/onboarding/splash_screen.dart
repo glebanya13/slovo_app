@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
-import '../../core/biometric_service.dart';
 import '../../core/brand.dart';
 import '../../design/widgets.dart';
 import '../../state/app_state.dart';
@@ -47,10 +46,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     final session = ref.read(sessionProvider);
     if (!session.onboarded) {
       context.go('/onboarding');
-      return;
-    }
-    if (session.appLock && !ref.read(appUnlockedProvider)) {
-      context.go('/lock');
       return;
     }
     context.go('/today');

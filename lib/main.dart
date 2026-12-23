@@ -16,6 +16,7 @@ import 'core/local_reminders.dart';
 import 'core/local_store.dart';
 import 'data/bible.dart';
 import 'design/widgets.dart';
+import 'features/system/app_lock_gate.dart';
 import 'firebase_options.dart';
 import 'router/router.dart';
 import 'state/app_state.dart';
@@ -71,20 +72,10 @@ class _SlovoAppState extends ConsumerState<SlovoApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // Нажатие на push открывает экран из поля `route`.
-    ref.read(pushServiceProvider).onOpenRoute = (route) {
-      if (ref.read(sessionProvider).appLock && !ref.read(appUnlockedProvider)) {
-        ref.read(routerProvider).go('/lock');
-        return;
-      }
-      ref.read(routerProvider).push(route);
-    };
-    ref.read(localReminderProvider).onOpenRoute = (route) {
-      if (ref.read(sessionProvider).appLock && !ref.read(appUnlockedProvider)) {
-        ref.read(routerProvider).go('/lock');
-        return;
-      }
-      ref.read(routerProvider).push(route);
-    };
+    // Если приложение заблокировано, он откроется под экраном блокировки.
+    void open(String route) => ref.read(routerProvider).push(route);
+    ref.read(pushServiceProvider).onOpenRoute = open;
+    ref.read(localReminderProvider).onOpenRoute = open;
     ref.read(accountProvider).restore().then((_) async {
       try {
         final session = ref.read(sessionProvider);
@@ -122,16 +113,6 @@ class _SlovoAppState extends ConsumerState<SlovoApp>
     } else if (state == AppLifecycleState.resumed) {
       if (_obscureInSwitcher) setState(() => _obscureInSwitcher = false);
       unawaited(ref.read(localStoreProvider).refresh());
-      final session = ref.read(sessionProvider);
-      if (session.onboarded &&
-          session.appLock &&
-          !ref.read(appUnlockedProvider)) {
-        final router = ref.read(routerProvider);
-        final loc = router.routerDelegate.currentConfiguration.uri.path;
-        if (loc != '/lock' && loc != '/help-now') {
-          router.go('/lock');
-        }
-      }
     }
   }
 
@@ -147,6 +128,7 @@ class _SlovoAppState extends ConsumerState<SlovoApp>
         unawaited(ref.read(localStoreProvider).refresh());
       }
     });
+    final router = ref.watch(routerProvider);
     return MaterialApp.router(
       title: appLocale.languageCode == 'en' ? 'Slovo' : 'Слово',
       debugShowCheckedModeBanner: false,
@@ -156,15 +138,17 @@ class _SlovoAppState extends ConsumerState<SlovoApp>
       locale: appLocale,
       supportedLocales: const [Locale('ru'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      routerConfig: ref.watch(routerProvider),
+      routerConfig: router,
       builder: (context, child) {
-        if (!_obscureInSwitcher) return child ?? const SizedBox.shrink();
         return Stack(
+          fit: StackFit.expand,
           children: [
-            ?child,
-            const Positioned.fill(
-              child: DawnBackground(child: Center(child: CrossMark(size: 64))),
+            AppLockGate(
+              router: router,
+              child: child ?? const SizedBox.shrink(),
             ),
+            if (_obscureInSwitcher)
+              const DawnBackground(child: Center(child: CrossMark(size: 64))),
           ],
         );
       },

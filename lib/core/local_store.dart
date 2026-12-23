@@ -41,6 +41,7 @@ class LocalStore {
     'my_prayers',
     'ai_cache',
     'chat_history',
+    'journal_draft',
     'sync_base_journal',
     'sync_base_my_prayers',
   ];

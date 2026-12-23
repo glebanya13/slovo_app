@@ -22,9 +22,7 @@ import '../features/onboarding/splash_screen.dart';
 import '../features/prayer/create_prayer_screen.dart';
 import '../features/prayer/prayer_screen.dart';
 import '../features/prayer/pray_screen.dart';
-import '../core/biometric_service.dart';
 import '../features/system/crisis_screen.dart';
-import '../features/system/lock_screen.dart';
 import '../features/today/reflection_screen.dart';
 import '../features/today/today_screen.dart';
 import '../state/app_state.dart';
@@ -41,7 +39,6 @@ class _RouterRefresh extends ChangeNotifier {
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefresh();
   ref.listen(sessionProvider, (_, _) => refresh.bump());
-  ref.listen(appUnlockedProvider, (_, _) => refresh.bump());
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
@@ -53,13 +50,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Кризисный экран и сплэш доступны всегда.
       if (loc == '/help-now' || loc == '/') return null;
       final session = ref.read(sessionProvider);
-      final unlocked = ref.read(appUnlockedProvider);
       final open = loc.startsWith('/onboarding') || loc.startsWith('/auth');
       if (!session.onboarded && !open) return '/onboarding';
-      if (session.onboarded && session.appLock && !unlocked && loc != '/lock') {
-        return '/lock';
-      }
-      if (loc == '/lock' && (!session.appLock || unlocked)) return '/today';
       return null;
     },
     routes: [
@@ -73,7 +65,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) =>
             AuthScreen(initialSignIn: s.uri.queryParameters['signIn'] == '1'),
       ), // AUTH-01
-      GoRoute(path: '/lock', builder: (_, _) => const LockScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => AppShell(shell: shell),
         branches: [

@@ -368,7 +368,14 @@ class JournalNotifier extends Notifier<List<JournalEntry>> {
   }
 
   void add(JournalEntry e) => _save([e, ...state]);
-  void remove(JournalEntry e) => _save([...state]..remove(e));
+
+  /// Сравниваем по содержанию: после синхронизации объекты создаются заново.
+  void remove(JournalEntry e) {
+    final i = state.indexWhere(
+      (x) => x.date == e.date && x.text == e.text && x.mood == e.mood,
+    );
+    if (i >= 0) _save([...state]..removeAt(i));
+  }
 }
 
 final journalProvider = NotifierProvider<JournalNotifier, List<JournalEntry>>(

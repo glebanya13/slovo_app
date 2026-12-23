@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/biometric_service.dart';
@@ -8,7 +7,7 @@ import '../../core/brand.dart';
 import '../../design/widgets.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-/// Экран разблокировки Face ID / отпечатком.
+/// Экран разблокировки Face ID / отпечатком. Показывает его AppLockGate.
 class LockScreen extends ConsumerStatefulWidget {
   const LockScreen({super.key});
 
@@ -36,7 +35,6 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     if (!mounted) return;
     if (ok) {
       ref.read(appUnlockedProvider.notifier).unlock();
-      context.go('/today');
     } else {
       setState(() {
         _busy = false;
