@@ -8,7 +8,7 @@
 ## Применить
 
 ```sh
-sh /Users/gleb/Documents/Leonid/slovo-app/site-patch/apply.sh
+sh /Users/gleb/Documents/Leonid/slovo_app/site-patch/apply.sh
 ```
 
 Скрипт копирует оба файла в сайт, сохраняет прежние версии в `/tmp` и печатает `git status`. Деплой не запускает.

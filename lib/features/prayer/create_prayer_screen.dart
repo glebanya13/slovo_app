@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme.dart';
 import '../../core/ai_gate.dart';
 import '../../core/app_actions.dart';
+import '../../core/crisis.dart';
 import '../../core/gemini_service.dart';
 import '../../core/smooth_stream.dart';
 import '../../design/listen_sheet.dart';
@@ -14,7 +15,7 @@ import '../../design/widgets.dart';
 import '../../state/app_state.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-/// PR-05 — создать молитву с AI (демо-генерация).
+/// PR-05 — создание молитвы с AI.
 class CreatePrayerScreen extends ConsumerStatefulWidget {
   const CreatePrayerScreen({super.key});
 
@@ -37,10 +38,46 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
     'О мире',
   ];
 
+  static const _fallbackPrayers = <String, String>{
+    'За семью':
+        'Господи Боже наш, храни семью нашу в мире, согласии и взаимной любви. '
+        'Даруй нам терпение, кротость и мудрость поддерживать друг друга во всякий день. '
+        'Огради наш дом от всякого зла и будь защитником нашим. Аминь.',
+    'За здоровье':
+        'Владыко Вседержителю, Врачу душ и телес наших, призри на немощь нашу и исцели от всякой болезни. '
+        'Укрепи силы телесные и душевные, подай бодрость и терпение перенести испытание с упованием на Твою милость. Аминь.',
+    'За ребёнка':
+        'Господи Иисусе Христе, благослови и сохрани чадо моё. '
+        'Наставь на путь истины, огради от соблазнов мира сего и пошли ангела-хранителя на всех путях жизни. Аминь.',
+    'За родителей':
+        'Милосердный Господи, благослови родителей моих, даровавших мне жизнь и воспитавших меня. '
+        'Укрепи их здоровье, даруй им душевный мир, утешение и долгие лета во славу Твою. Аминь.',
+    'О прощении':
+        'Господи, прости мне согрешения мои вольные и невольные, ведомые и неведомые. '
+        'Очисти сердце моё от всякой скверны, зависти и злобы, и научи меня искренне прощать ближних моих, как и Ты прощаешь меня. Аминь.',
+    'О защите':
+        'Господь — упование моё и прибежище моё, Бог мой, на Которого я уповаю. '
+        'Огради меня благодатью Твоей от всякого зла, страха и козней вражиих. Да пребудет мир Твой в сердце моём. Аминь.',
+    'Благодарность':
+        'Благодарю Тебя, Господи, от всего сердца за милость Твою, за каждый прожитый день, за радости и испытания. '
+        'Слава Тебе за Твою неизменную любовь и заботу о нас. Аминь.',
+    'Перед важным событием':
+        'Господи, благослови дело, к которому я приступаю. '
+        'Даруй мне ясность ума, спокойствие и мудрость, чтобы труды мои послужили ко благу и во славу имени Твоего. Аминь.',
+    'В трудный момент':
+        'Господи, в скорби и смущении сердца прибегаю к Тебе. '
+        'Будь опорой моей в этот тяжёлый час, укрепи веру мою и не остави меня без Твоего утешения и помощи. Аминь.',
+    'Об умершем':
+        'Упокой, Господи, душу усопшего раба Твоего, прости вся согрешения его вольная и невольная и даруй ему Царствие Небесное и вечный покой. Аминь.',
+    'О мире':
+        'Господи, Царю мира, умири враждующих, исцели раны и ниспошли благодатный мир сердцам нашим и всей земле. Аминь.',
+  };
+
   final _about = TextEditingController();
   String _occasion = 'За семью';
   int _length = 0;
   bool _loading = false;
+  bool _usedFallback = false;
   String? _result;
   SmoothStreamBuffer? _reveal;
   StreamSubscription<String>? _sub;
@@ -54,11 +91,17 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
   }
 
   Future<void> _generate() async {
+    if (soundsLikeCrisis(_about.text)) {
+      await context.push('/help-now');
+      if (!mounted) return;
+    }
     if (!await ensureAiConsent(context, ref)) return;
+    if (!mounted) return;
     _sub?.cancel();
     _reveal?.dispose();
     setState(() {
       _loading = true;
+      _usedFallback = false;
       _result = '';
     });
     final about = _about.text.trim();
@@ -74,7 +117,6 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
         'Не добавляй фактов и чувств, которых я не называл, и не обещай результата. '
         'Выведи только текст молитвы, без заголовка и пояснений.';
 
-    final done = Completer<void>();
     _reveal = SmoothStreamBuffer(
       onUpdate: () {
         if (!mounted) return;
@@ -83,7 +125,6 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
       onCaughtUp: () {
         if (!mounted) return;
         setState(() => _loading = false);
-        if (!done.isCompleted) done.complete();
       },
     );
 
@@ -92,9 +133,7 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
           .read(geminiServiceProvider)
           .streamReply(
             history: [ChatTurn(fromUser: true, text: prompt)],
-            tradition: ref.read(sessionProvider).specialDataConsent
-                ? ref.read(sessionProvider).tradition
-                : Tradition.undecided,
+            tradition: ref.read(sessionProvider).tradition,
           )
           .listen(
             (chunk) => _reveal?.add(chunk),
@@ -102,34 +141,24 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
               _reveal?.dispose();
               _reveal = null;
               if (!mounted) return;
+              final fallback = _fallbackPrayers[_occasion];
               setState(() {
-                _result = null;
+                _result = fallback;
+                _usedFallback = true;
                 _loading = false;
               });
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    e is GeminiException
-                        ? e.message
-                        : 'Не удалось создать молитву',
-                  ),
-                ),
-              );
-              if (!done.isCompleted) done.complete();
             },
             onDone: () => _reveal?.markStreamDone(),
             cancelOnError: true,
           );
-      await done.future;
-    } on GeminiException catch (e) {
+    } catch (_) {
       if (!mounted) return;
+      final fallback = _fallbackPrayers[_occasion];
       setState(() {
-        _result = null;
+        _result = fallback;
+        _usedFallback = true;
         _loading = false;
       });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
@@ -198,7 +227,8 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
                   Row(
                     children: [
                       Expanded(child: Text(_occasion, style: t.titleMedium)),
-                      const AiBadge(label: 'составлено с AI'),
+                      if (!_usedFallback)
+                        const AiBadge(label: 'составлено с AI'),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -218,7 +248,7 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
                 Expanded(
                   child: SecondaryButton(
                     label: 'Изменить',
-                    onPressed: _generate,
+                    onPressed: _loading ? null : _generate,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -255,6 +285,13 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
                       context.pop();
                     },
             ),
+            if (!_usedFallback)
+              TextButton(
+                onPressed: _loading
+                    ? null
+                    : () => reportAiAnswer(context, _result!),
+                child: const Text('Пожаловаться на ответ AI'),
+              ),
           ],
         ],
       ),

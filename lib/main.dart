@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -10,33 +11,49 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/theme.dart';
 import 'core/account.dart';
 import 'core/biometric_service.dart';
+import 'core/connectivity.dart';
 import 'core/local_reminders.dart';
 import 'core/local_store.dart';
 import 'data/bible.dart';
-import 'debug/screenshot_walk.dart';
+import 'design/widgets.dart';
+import 'features/system/app_lock_gate.dart';
 import 'firebase_options.dart';
 import 'router/router.dart';
 import 'state/app_state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    FlutterError.onError = (details) {
+      FlutterError.presentError(details);
+      FirebaseCrashlytics.instance.recordFlutterFatalError(details);
+    };
+    PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true;
+    };
+    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
+      !kDebugMode,
+    );
+  } catch (e) {
+    debugPrint('Firebase init error: $e');
+  }
 
-  FlutterError.onError = (details) {
-    FlutterError.presentError(details);
-    FirebaseCrashlytics.instance.recordFlutterFatalError(details);
-  };
-  PlatformDispatcher.instance.onError = (error, stack) {
-    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-    return true;
-  };
-  await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(!kDebugMode);
-
-  final (store, _) = await (LocalStore.open(), Bible.load()).wait;
-  runApp(ProviderScope(
-    overrides: [localStoreProvider.overrideWithValue(store)],
-    child: const SlovoApp(),
-  ));
+  final store = await LocalStore.open();
+  try {
+    await Bible.load();
+  } catch (e) {
+    debugPrint('Bible load error: $e');
+  }
+  runApp(
+    ProviderScope(
+      overrides: [localStoreProvider.overrideWithValue(store)],
+      child: const SlovoApp(),
+    ),
+  );
 }
 
 class SlovoApp extends ConsumerStatefulWidget {
@@ -46,39 +63,31 @@ class SlovoApp extends ConsumerStatefulWidget {
   ConsumerState<SlovoApp> createState() => _SlovoAppState();
 }
 
-class _SlovoAppState extends ConsumerState<SlovoApp> with WidgetsBindingObserver {
+class _SlovoAppState extends ConsumerState<SlovoApp>
+    with WidgetsBindingObserver {
+  bool _obscureInSwitcher = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // Нажатие на push открывает экран из поля `route`.
-    ref.read(pushServiceProvider).onOpenRoute = (route) {
-      if (ref.read(sessionProvider).appLock && !ref.read(appUnlockedProvider)) {
-        ref.read(routerProvider).go('/lock');
-        return;
-      }
-      ref.read(routerProvider).push(route);
-    };
-    ref.read(localReminderProvider).onOpenRoute = (route) {
-      if (ref.read(sessionProvider).appLock && !ref.read(appUnlockedProvider)) {
-        ref.read(routerProvider).go('/lock');
-        return;
-      }
-      ref.read(routerProvider).push(route);
-    };
+    // Если приложение заблокировано, он откроется под экраном блокировки.
+    void open(String route) => ref.read(routerProvider).push(route);
+    ref.read(pushServiceProvider).onOpenRoute = open;
+    ref.read(localReminderProvider).onOpenRoute = open;
     ref.read(accountProvider).restore().then((_) async {
-      final session = ref.read(sessionProvider);
-      if (session.onboarded && session.pushEnabled) {
-        await rescheduleReminders(
-          session: session,
-          reminders: ref.read(localReminderProvider),
-          push: ref.read(pushServiceProvider),
-        );
-      }
-      if (kScreenshotWalk) {
-        // ignore: avoid_print
-        print('WALK: restore done, calling walk');
-        await runScreenshotWalk(ref);
+      try {
+        final session = ref.read(sessionProvider);
+        if (session.onboarded && session.pushEnabled) {
+          await rescheduleReminders(
+            session: session,
+            reminders: ref.read(localReminderProvider),
+            push: ref.read(pushServiceProvider),
+          );
+        }
+      } catch (e) {
+        debugPrint('Restore reminders error: $e');
       }
     });
   }
@@ -91,35 +100,58 @@ class _SlovoAppState extends ConsumerState<SlovoApp> with WidgetsBindingObserver
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Только paused: inactive срабатывает и при системном Face ID-диалоге.
-    if (state == AppLifecycleState.paused) {
-      if (ref.read(sessionProvider).appLock) {
+    final appLock = ref.read(sessionProvider).appLock;
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      if (appLock && ref.read(appUnlockedProvider) && !_obscureInSwitcher) {
+        setState(() => _obscureInSwitcher = true);
+      }
+      // Только paused блокирует сессию: inactive срабатывает и при системном Face ID-диалоге.
+      if (state == AppLifecycleState.paused && appLock) {
         ref.read(appUnlockedProvider.notifier).lock();
       }
     } else if (state == AppLifecycleState.resumed) {
-      final session = ref.read(sessionProvider);
-      if (session.onboarded && session.appLock && !ref.read(appUnlockedProvider)) {
-        final router = ref.read(routerProvider);
-        if (router.state.matchedLocation != '/lock' && router.state.matchedLocation != '/help-now') {
-          router.go('/lock');
-        }
-      }
+      if (_obscureInSwitcher) setState(() => _obscureInSwitcher = false);
+      unawaited(ref.read(localStoreProvider).refresh());
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final themeMode = ref.watch(sessionProvider.select((s) => s.materialThemeMode));
+    final themeMode = ref.watch(
+      sessionProvider.select((s) => s.materialThemeMode),
+    );
+    final appLocale = ref.watch(sessionProvider.select((s) => s.appLocale));
+    // Сеть вернулась — досылаем то, что записали офлайн.
+    ref.listen(isOnlineProvider, (was, online) {
+      if (online && was == false) {
+        unawaited(ref.read(localStoreProvider).refresh());
+      }
+    });
+    final router = ref.watch(routerProvider);
     return MaterialApp.router(
-      title: 'Слово',
+      title: appLocale.languageCode == 'en' ? 'Slovo' : 'Слово',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,
-      locale: const Locale('ru'),
+      locale: appLocale,
       supportedLocales: const [Locale('ru'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      routerConfig: ref.watch(routerProvider),
+      routerConfig: router,
+      builder: (context, child) {
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            AppLockGate(
+              router: router,
+              child: child ?? const SizedBox.shrink(),
+            ),
+            if (_obscureInSwitcher)
+              const DawnBackground(child: Center(child: CrossMark(size: 64))),
+          ],
+        );
+      },
     );
   }
 }

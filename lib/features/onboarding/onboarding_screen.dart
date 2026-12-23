@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,23 +25,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _index = 0;
   static const _steps = 3;
 
-  Future<void> _enterGuest() async {
+  void _enterGuest() {
     final n = ref.read(sessionProvider.notifier);
-    if (!ref.read(sessionProvider).specialDataConsent) {
-      n.update((s) => s.copyWith(tradition: Tradition.undecided));
-    }
     n.finishOnboarding(signedIn: false);
-    await rescheduleReminders(
-      session: ref.read(sessionProvider),
-      reminders: ref.read(localReminderProvider),
-      push: ref.read(pushServiceProvider),
+    // Не ждём: разрешение и регистрация push могут занять несколько секунд.
+    unawaited(
+      rescheduleReminders(
+        session: ref.read(sessionProvider),
+        reminders: ref.read(localReminderProvider),
+        push: ref.read(pushServiceProvider),
+      ).catchError((Object e) => debugPrint('Reminders: $e')),
     );
-    if (mounted) context.go('/today');
+    context.go('/today');
   }
 
   void _next() {
     if (_index == _steps - 1) {
-      context.go('/auth');
+      context.go('/auth?signIn=1');
       return;
     }
     _page.nextPage(
@@ -48,10 +50,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  Future<void> _skip() async {
-    // Пропуск = сразу читать Библию без аккаунта (Guideline: core content без обязательной регистрации).
-    await _enterGuest();
-  }
+  // Пропуск = сразу читать Библию без аккаунта (Guideline: core content без обязательной регистрации).
+  void _skip() => _enterGuest();
 
   @override
   void dispose() {
@@ -105,7 +105,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   TextButton(
                     onPressed: _skip,
                     style: TextButton.styleFrom(
-                      foregroundColor: c.text.withValues(alpha: 0.7),
+                      foregroundColor: AppColors.light.text.withValues(
+                        alpha: 0.78,
+                      ),
                     ),
                     child: Text(
                       _index == 0 ? 'Читать Библию' : 'Пропустить',
@@ -245,7 +247,11 @@ class _PhotoStep extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: t.displaySmall?.copyWith(fontSize: 36, height: 1.2),
+                  style: t.displaySmall?.copyWith(
+                    fontSize: 36,
+                    height: 1.2,
+                    color: AppColors.light.text,
+                  ),
                 ),
                 const SizedBox(height: 18),
                 Text(
@@ -253,7 +259,7 @@ class _PhotoStep extends StatelessWidget {
                   style: t.bodyLarge?.copyWith(
                     fontSize: 16.5,
                     height: 1.55,
-                    color: context.colors.text.withValues(alpha: 0.85),
+                    color: AppColors.light.text.withValues(alpha: 0.85),
                   ),
                 ),
               ],
@@ -304,46 +310,52 @@ class _TraditionStep extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selected = ref.watch(sessionProvider).tradition;
+    final session = ref.watch(sessionProvider);
+    final selected = session.tradition;
     final c = context.colors;
     return _StepScaffold(
       title: 'Ваша традиция',
       subtitle:
           'Приложение подстроит Библию, календарь, молитвослов и ответы. Изменить можно в любой момент.',
-      child: FlatSection(
+      child: Column(
         children: [
-          for (final t in Tradition.values)
-            ListRowCard(
-              onTap: () async {
-                final n = ref.read(sessionProvider.notifier);
-                if (t != Tradition.undecided &&
-                    !ref.read(sessionProvider).specialDataConsent) {
-                  final ok = await showBrandConfirm(
-                    context,
-                    title: 'Сохранить традицию?',
-                    body:
-                        'Религиозные взгляды — особая категория персональных данных. Разрешите хранить их, чтобы подстроить Библию, календарь и ответы. Отозвать разрешение можно в настройках.',
-                    action: 'Разрешить',
-                  );
-                  if (!ok) return;
-                  n.update(
-                    (s) => s.copyWith(specialDataConsent: true, tradition: t),
-                  );
-                  return;
-                }
-                n.update((s) => s.copyWith(tradition: t));
-              },
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              title: t.title,
-              subtitle: t.subtitle,
-              trailing: Icon(
-                t == selected
-                    ? PhosphorIconsRegular.checkCircle
-                    : PhosphorIconsRegular.circle,
-                color: t == selected ? c.gold : c.border,
-                size: 26,
+          FlatSection(
+            children: [
+              for (final t in Tradition.values)
+                ListRowCard(
+                  onTap: () => ref
+                      .read(sessionProvider.notifier)
+                      .update((s) => s.copyWith(tradition: t)),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  title: t.title,
+                  subtitle: t.subtitle,
+                  trailing: Icon(
+                    t == selected
+                        ? PhosphorIconsRegular.checkCircle
+                        : PhosphorIconsRegular.circle,
+                    color: t == selected ? c.gold : c.border,
+                    size: 26,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          FlatSection(
+            children: [
+              SettingsTile(
+                icon: PhosphorIconsRegular.lock,
+                title: 'Хранить традицию',
+                subtitle:
+                    'Согласие хранить сведения о религиозных взглядах в аккаунте и подбирать по ним уведомления. Без него выбор остаётся только на этом телефоне.',
+                trailing: BrandToggle(
+                  value: session.traditionConsent,
+                  onChanged: (v) => ref
+                      .read(sessionProvider.notifier)
+                      .update((s) => s.copyWith(traditionConsent: v)),
+                ),
               ),
-            ),
+            ],
+          ),
         ],
       ),
     );
@@ -443,20 +455,6 @@ class _RemindersConsentStep extends ConsumerWidget {
           FlatSection(
             children: [
               SettingsTile(
-                icon: PhosphorIconsRegular.database,
-                title: 'Хранить мою традицию',
-                subtitle: 'Религиозные взгляды — особая категория данных.',
-                trailing: BrandToggle(
-                  value: s.specialDataConsent,
-                  onChanged: (v) => n.update(
-                    (x) => x.copyWith(
-                      specialDataConsent: v,
-                      tradition: v ? x.tradition : Tradition.undecided,
-                    ),
-                  ),
-                ),
-              ),
-              SettingsTile(
                 icon: PhosphorIconsRegular.sparkle,
                 title: 'AI и озвучка',
                 subtitle:
@@ -481,7 +479,7 @@ class _RemindersConsentStep extends ConsumerWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Дневник хранится в защищённом хранилище; после входа он может синхронизироваться. Список к исповеди — только на этом телефоне.',
+                  'Дневник хранится в защищённом хранилище; после входа он синхронизируется с аккаунтом. Список к исповеди — только на этом телефоне.',
                   style: context.text.bodyMedium?.copyWith(color: c.textMuted),
                 ),
               ),

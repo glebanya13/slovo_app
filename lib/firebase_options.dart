@@ -1,13 +1,14 @@
 // Firebase apps: Slovo (dev.davinchi.slovo) in project christian-ai-app.
 // ignore_for_file: type=lint
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform => switch (defaultTargetPlatform) {
-        TargetPlatform.android => android,
-        _ => ios,
-      };
+    TargetPlatform.android => android,
+    _ => ios,
+  };
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyA1eYyy9OSN8qgkztHktS_gjV4hth25UNc',
@@ -24,6 +25,7 @@ class DefaultFirebaseOptions {
     projectId: 'christian-ai-app',
     storageBucket: 'christian-ai-app.firebasestorage.app',
     iosBundleId: 'dev.davinchi.slovo',
-    iosClientId: '414144943487-rqhkfs9js6c5gb4rfuu3hduh81thc1h3.apps.googleusercontent.com',
+    iosClientId:
+        '414144943487-rqhkfs9js6c5gb4rfuu3hduh81thc1h3.apps.googleusercontent.com',
   );
 }

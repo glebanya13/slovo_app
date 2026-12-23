@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../app/theme.dart';
+import '../core/l10n.dart';
 
 /// Плавающая нижняя навигация в закруглённом контейнере (liquid glass).
 /// Состав вкладок — по ТЗ: Главная / Библия / Молитва / Спросить / Профиль.
@@ -13,11 +14,21 @@ class AppShell extends StatelessWidget {
   final StatefulNavigationShell shell;
 
   static const _items = [
-    (PhosphorIconsRegular.house, PhosphorIconsFill.house, 'Главная'),
-    (PhosphorIconsRegular.bookOpen, PhosphorIconsFill.bookOpen, 'Библия'),
-    (PhosphorIconsRegular.flame, PhosphorIconsFill.flame, 'Молитва'),
-    (PhosphorIconsRegular.chatCircle, PhosphorIconsFill.chatCircle, 'Спросить'),
-    (PhosphorIconsRegular.user, PhosphorIconsFill.user, 'Профиль'),
+    (PhosphorIconsRegular.house, PhosphorIconsFill.house, 'Главная', 'Home'),
+    (
+      PhosphorIconsRegular.bookOpen,
+      PhosphorIconsFill.bookOpen,
+      'Библия',
+      'Bible',
+    ),
+    (PhosphorIconsRegular.flame, PhosphorIconsFill.flame, 'Молитва', 'Prayer'),
+    (
+      PhosphorIconsRegular.chatCircle,
+      PhosphorIconsFill.chatCircle,
+      'Спросить',
+      'Ask',
+    ),
+    (PhosphorIconsRegular.user, PhosphorIconsFill.user, 'Профиль', 'Profile'),
   ];
 
   static const barHeight = 66.0;
@@ -31,13 +42,16 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final mq = MediaQuery.of(context);
     final bottomInset = mq.padding.bottom;
     final clearance = barHeight + barBottom + 8;
-    final glass = Color.alphaBlend(
-      c.surface.withValues(alpha: 0.55),
-      Colors.white.withValues(alpha: 0.35),
-    );
+    final glass = isDark
+        ? c.surface.withValues(alpha: 0.86)
+        : Color.alphaBlend(
+            c.surface.withValues(alpha: 0.55),
+            Colors.white.withValues(alpha: 0.35),
+          );
 
     return Scaffold(
       extendBody: true,
@@ -62,7 +76,12 @@ class AppShell extends StatelessWidget {
         ),
       ),
       bottomNavigationBar: Padding(
-        padding: EdgeInsets.fromLTRB(_barHPad, 0, _barHPad, bottomInset + barBottom),
+        padding: EdgeInsets.fromLTRB(
+          _barHPad,
+          0,
+          _barHPad,
+          bottomInset + barBottom,
+        ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(28),
           child: BackdropFilter(
@@ -71,9 +90,17 @@ class AppShell extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(28),
                 color: glass,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.55)),
+                border: Border.all(
+                  color: isDark
+                      ? c.border.withValues(alpha: 0.7)
+                      : Colors.white.withValues(alpha: 0.55),
+                ),
                 boxShadow: [
-                  BoxShadow(color: c.shadow.withValues(alpha: 0.28), blurRadius: 24, offset: const Offset(0, 10)),
+                  BoxShadow(
+                    color: c.shadow.withValues(alpha: 0.28),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
                 ],
               ),
               child: SizedBox(
@@ -85,9 +112,12 @@ class AppShell extends StatelessWidget {
                         child: _NavItem(
                           icon: _items[i].$1,
                           selectedIcon: _items[i].$2,
-                          label: _items[i].$3,
+                          label: context.tr(_items[i].$3, _items[i].$4),
                           selected: i == shell.currentIndex,
-                          onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+                          onTap: () => shell.goBranch(
+                            i,
+                            initialLocation: i == shell.currentIndex,
+                          ),
                         ),
                       ),
                   ],
@@ -134,14 +164,20 @@ class _NavItem extends StatelessWidget {
               curve: Curves.easeOutCubic,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: selected ? c.gold.withValues(alpha: 0.14) : Colors.transparent,
+                color: selected
+                    ? c.gold.withValues(alpha: 0.14)
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: AnimatedScale(
                 scale: selected ? 1.06 : 1,
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeOutCubic,
-                child: Icon(selected ? selectedIcon : icon, color: color, size: 24),
+                child: Icon(
+                  selected ? selectedIcon : icon,
+                  color: color,
+                  size: 24,
+                ),
               ),
             ),
             const SizedBox(height: 2),

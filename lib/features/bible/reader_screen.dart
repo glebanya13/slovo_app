@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme.dart';
 import '../../core/ai_gate.dart';
 import '../../core/app_actions.dart';
+import '../../core/connectivity.dart';
 import '../../core/gemini_service.dart';
 import '../../core/smooth_stream.dart';
 import '../../data/mock_data.dart';
@@ -34,28 +35,37 @@ class ReaderScreen extends ConsumerStatefulWidget {
 }
 
 class _ReaderScreenState extends ConsumerState<ReaderScreen> {
-  double _scale = 1;
+  late double _scale = ref.read(sessionProvider).readerScale.clamp(0.85, 1.6);
   final _scroll = ScrollController();
   final _verseKeys = <int, GlobalKey>{};
   int _lastVerse = 1;
   Timer? _saveDebounce;
+  DateTime _lastScrollCheck = DateTime.fromMillisecondsSinceEpoch(0);
   Offset? _swipeStart;
+
+  /// Идёт прокрутка к стиху из ссылки — прогресс чтения она не меняет.
+  bool _jumping = false;
 
   @override
   void initState() {
     super.initState();
     _lastVerse = widget.verse ?? 1;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _saveProgress(_lastVerse);
+      if (chapterText(
+            widget.bookId,
+            widget.chapter,
+            ref.read(sessionProvider).tradition,
+          ) !=
+          null) {
+        _saveProgress(_lastVerse);
+      }
       final target = widget.verse;
       if (target != null) {
         final ctx = _verseKeys[target]?.currentContext;
         if (ctx != null) {
-          Scrollable.ensureVisible(
-            ctx,
-            alignment: 0.2,
-            duration: const Duration(milliseconds: 300),
-          );
+          _jumping = true;
+          Scrollable.ensureVisible(ctx, alignment: 0.2);
+          _jumping = false;
         }
       }
     });
@@ -84,7 +94,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   void _onScroll() {
-    if (!_scroll.hasClients || !mounted) return;
+    if (_jumping || !_scroll.hasClients || !mounted) return;
+    final now = DateTime.now();
+    if (now.difference(_lastScrollCheck).inMilliseconds < 120) return;
+    _lastScrollCheck = now;
     final threshold = MediaQuery.paddingOf(context).top + 120;
     var current = _lastVerse;
     for (final e in _verseKeys.entries) {
@@ -104,7 +117,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     context.pushReplacement('/read/${widget.bookId}/$ch');
   }
 
-  void _onPointerDown(PointerDownEvent e) => _swipeStart = e.position;
+  void _onPointerDown(PointerDownEvent e) {
+    // Оставляем левый край под системный свайп «Назад» в iOS.
+    _swipeStart = e.position.dx < 28 ? null : e.position;
+  }
 
   void _onPointerUp(PointerUpEvent e) {
     final start = _swipeStart;
@@ -125,14 +141,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   @override
   void dispose() {
     _saveDebounce?.cancel();
-    // Синхронно сохраняем позицию при уходе с экрана.
-    ref
-        .read(readingProgressProvider.notifier)
-        .save(
-          bookId: widget.bookId,
-          chapter: widget.chapter,
-          verse: _lastVerse,
-        );
     _scroll.dispose();
     super.dispose();
   }
@@ -147,181 +155,224 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final verses = chapterText(widget.bookId, widget.chapter, tradition);
     final title = chapterTitle(book, widget.chapter, tradition);
 
-    return Scaffold(
-      appBar: appHeader(
-        context,
-        title,
-        serif: false,
-        actions: [
-          IconButton(
-            tooltip: 'Размер текста',
-            onPressed: _showTextSettings,
-            icon: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: 'A ',
-                    style: t.bodySmall?.copyWith(fontSize: 12),
-                  ),
-                  TextSpan(
-                    text: 'A',
-                    style: t.bodyLarge?.copyWith(fontSize: 20),
-                  ),
-                ],
+    return PopScope(
+      onPopInvokedWithResult: (_, _) =>
+          _saveProgress(_lastVerse, immediate: true),
+      child: Scaffold(
+        appBar: appHeader(
+          context,
+          title,
+          serif: false,
+          actions: [
+            IconButton(
+              tooltip: 'Размер текста',
+              onPressed: _showTextSettings,
+              icon: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: 'A ',
+                      style: t.bodySmall?.copyWith(fontSize: 12),
+                    ),
+                    TextSpan(
+                      text: 'A',
+                      style: t.bodyLarge?.copyWith(fontSize: 20),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Слушать главу',
-            onPressed: () {
-              final vs = chapterText(widget.bookId, widget.chapter, tradition);
-              if (vs != null) {
-                showListenSheet(
-                  context,
-                  ref,
-                  title: title,
-                  text: vs.map((v) => v.text).join(' '),
+            IconButton(
+              tooltip: 'Слушать главу',
+              onPressed: () {
+                final vs = chapterText(
+                  widget.bookId,
+                  widget.chapter,
+                  tradition,
                 );
-              }
-            },
-            icon: const Icon(PhosphorIconsRegular.speakerHigh),
-          ),
-        ],
-      ),
-      body: Listener(
-        // Listener не участвует в gesture arena — в отличие от GestureDetector
-        // не блокирует вертикальный скролл ListView.
-        onPointerDown: _onPointerDown,
-        onPointerUp: _onPointerUp,
-        onPointerCancel: _onPointerCancel,
-        child: verses == null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Text(
-                    'Не удалось открыть главу. Попробуйте выбрать её из списка книг.',
-                    textAlign: TextAlign.center,
-                    style: t.bodyLarge?.copyWith(color: c.textMuted),
+                if (vs != null) {
+                  showListenSheet(
+                    context,
+                    ref,
+                    title: title,
+                    text: vs.map((v) => v.text).join(' '),
+                    onAskAi: () => context.push(
+                      '/chat?q=${Uri.encodeComponent('Объясни: $title')}',
+                    ),
+                  );
+                }
+              },
+              icon: const Icon(PhosphorIconsRegular.speakerHigh),
+            ),
+          ],
+        ),
+        body: Listener(
+          // Listener не участвует в gesture arena — в отличие от GestureDetector
+          // не блокирует вертикальный скролл ListView.
+          onPointerDown: _onPointerDown,
+          onPointerUp: _onPointerUp,
+          onPointerCancel: _onPointerCancel,
+          child: verses == null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Text(
+                      'Не удалось открыть главу. Попробуйте выбрать её из списка книг.',
+                      textAlign: TextAlign.center,
+                      style: t.bodyLarge?.copyWith(color: c.textMuted),
+                    ),
                   ),
-                ),
-              )
-            : NotificationListener<ScrollNotification>(
-                onNotification: (n) {
-                  if (n is ScrollUpdateNotification ||
-                      n is ScrollEndNotification) {
-                    _onScroll();
-                  }
-                  return false;
-                },
-                child: ListView.builder(
-                  controller: _scroll,
-                  physics: const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  ),
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-                  itemCount: verses.length,
-                  itemBuilder: (context, i) {
-                    final v = verses[i];
-                    return GestureDetector(
-                      key: _verseKeys.putIfAbsent(v.n, GlobalKey.new),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _showVerseMenu(v, title),
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 14),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: marks.highlights.contains(v.n)
-                              ? const Color(0xFFF6E3B5)
-                              : (v.n == widget.verse
-                                    ? c.gold.withValues(alpha: 0.12)
-                                    : null),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          '${v.n} ${v.text}',
-                          style: t.bodyLarge?.copyWith(
-                            fontFamily: t.titleLarge?.fontFamily,
-                            fontSize: 19 * _scale,
-                            height: 1.5,
-                            color: c.text,
+                )
+              : NotificationListener<ScrollNotification>(
+                  onNotification: (n) {
+                    if (n is ScrollUpdateNotification ||
+                        n is ScrollEndNotification) {
+                      _onScroll();
+                    }
+                    return false;
+                  },
+                  child: ListView.builder(
+                    controller: _scroll,
+                    // Глава строится целиком: иначе далёкого стиха ещё нет
+                    // на экране и прокрутить к нему нельзя.
+                    cacheExtent: 1e6,
+                    physics: const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+                    itemCount: verses.length + 1,
+                    itemBuilder: (context, i) {
+                      if (i == verses.length) {
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: Row(
+                            children: [
+                              if (widget.chapter > 1)
+                                Expanded(
+                                  child: SecondaryButton(
+                                    label: 'Глава ${widget.chapter - 1}',
+                                    onPressed: () =>
+                                        _goChapter(widget.chapter - 1),
+                                  ),
+                                ),
+                              if (widget.chapter > 1 &&
+                                  widget.chapter < book.chapters)
+                                const SizedBox(width: 12),
+                              if (widget.chapter < book.chapters)
+                                Expanded(
+                                  child: PrimaryButton(
+                                    label: 'Глава ${widget.chapter + 1}',
+                                    icon: PhosphorIconsRegular.arrowRight,
+                                    onPressed: () =>
+                                        _goChapter(widget.chapter + 1),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      }
+                      final v = verses[i];
+                      return GestureDetector(
+                        key: _verseKeys.putIfAbsent(v.n, GlobalKey.new),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _showVerseMenu(v, title),
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: marks.highlights.contains(v.n)
+                                ? c.gold.withValues(alpha: 0.24)
+                                : (v.n == widget.verse
+                                      ? c.gold.withValues(alpha: 0.12)
+                                      : null),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '${v.n} ${v.text}',
+                            style: t.bodyLarge?.copyWith(
+                              fontFamily: t.titleLarge?.fontFamily,
+                              fontSize: 19 * _scale,
+                              height: 1.5,
+                              color: c.text,
+                            ),
                           ),
                         ),
-                      ),
+                      );
+                    },
+                  ),
+                ),
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  tooltip: 'Нравится',
+                  onPressed: () => _edit((m) => m.copyWith(liked: !m.liked)),
+                  icon: Icon(
+                    marks.liked
+                        ? PhosphorIconsFill.heart
+                        : PhosphorIconsRegular.heart,
+                    color: marks.liked
+                        ? c.danger
+                        : c.text.withValues(alpha: 0.75),
+                    size: 27,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Закладка',
+                  onPressed: () =>
+                      _edit((m) => m.copyWith(bookmarked: !m.bookmarked)),
+                  icon: Icon(
+                    marks.bookmarked
+                        ? PhosphorIconsFill.bookmarkSimple
+                        : PhosphorIconsRegular.bookmarkSimple,
+                    color: marks.bookmarked
+                        ? c.gold
+                        : c.text.withValues(alpha: 0.75),
+                    size: 26,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Спросить AI о главе',
+                  onPressed: () => context.push(
+                    '/chat?q=${Uri.encodeComponent('Объясни: $title')}',
+                  ),
+                  icon: Icon(
+                    PhosphorIconsRegular.sparkle,
+                    color: c.text.withValues(alpha: 0.75),
+                    size: 25,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Поделиться',
+                  onPressed: () {
+                    final vs = chapterText(
+                      widget.bookId,
+                      widget.chapter,
+                      tradition,
+                    );
+                    if (vs == null) return;
+                    shareText(
+                      '$title\n\n${vs.map((v) => '${v.n}. ${v.text}').join('\n')}',
+                      subject: title,
                     );
                   },
+                  icon: Icon(
+                    PhosphorIconsRegular.shareNetwork,
+                    color: c.text.withValues(alpha: 0.75),
+                    size: 24,
+                  ),
                 ),
-              ),
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                tooltip: 'Нравится',
-                onPressed: () => _edit((m) => m.copyWith(liked: !m.liked)),
-                icon: Icon(
-                  marks.liked
-                      ? PhosphorIconsFill.heart
-                      : PhosphorIconsRegular.heart,
-                  color: marks.liked
-                      ? c.danger
-                      : c.text.withValues(alpha: 0.75),
-                  size: 27,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Закладка',
-                onPressed: () =>
-                    _edit((m) => m.copyWith(bookmarked: !m.bookmarked)),
-                icon: Icon(
-                  marks.bookmarked
-                      ? PhosphorIconsFill.bookmarkSimple
-                      : PhosphorIconsRegular.bookmarkSimple,
-                  color: marks.bookmarked
-                      ? c.gold
-                      : c.text.withValues(alpha: 0.75),
-                  size: 26,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Спросить AI о главе',
-                onPressed: () => context.push(
-                  '/chat?q=${Uri.encodeComponent('Объясни: $title')}',
-                ),
-                icon: Icon(
-                  PhosphorIconsRegular.sparkle,
-                  color: c.text.withValues(alpha: 0.75),
-                  size: 25,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Поделиться',
-                onPressed: () {
-                  final vs = chapterText(
-                    widget.bookId,
-                    widget.chapter,
-                    tradition,
-                  );
-                  if (vs == null) return;
-                  shareText(
-                    '$title\n\n${vs.map((v) => '${v.n}. ${v.text}').join('\n')}',
-                    subject: title,
-                  );
-                },
-                icon: Icon(
-                  PhosphorIconsRegular.shareNetwork,
-                  color: c.text.withValues(alpha: 0.75),
-                  size: 24,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -348,6 +399,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 onChanged: (v) {
                   setSheet(() {});
                   setState(() => _scale = v);
+                  ref
+                      .read(sessionProvider.notifier)
+                      .update((s) => s.copyWith(readerScale: v));
                 },
               ),
             ],
@@ -363,7 +417,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       context: context,
       isScrollControlled: true,
       builder: (sheet) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -459,9 +513,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       builder: (_) => _VerseExplainSheet(
         title: title,
         verse: v,
-        tradition: ref.read(sessionProvider).specialDataConsent
-            ? ref.read(sessionProvider).tradition
-            : Tradition.undecided,
+        tradition: ref.read(sessionProvider).tradition,
       ),
     );
   }
@@ -491,6 +543,27 @@ class _VerseExplainSheetState extends ConsumerState<_VerseExplainSheet> {
   @override
   void initState() {
     super.initState();
+    _start();
+  }
+
+  void _start() {
+    _sub?.cancel();
+    _reveal?.dispose();
+    _reveal = null;
+    if (!ref.read(isOnlineProvider)) {
+      setState(() {
+        _failed = true;
+        _loading = false;
+        _text =
+            'Нет соединения с интернетом. Проверьте сеть и попробуйте снова.';
+      });
+      return;
+    }
+    setState(() {
+      _text = '';
+      _loading = true;
+      _failed = false;
+    });
     final prompt =
         'Объясни стих ${widget.title}:${widget.verse.n}: «${widget.verse.text}». '
         'Коротко и по делу: 1) простой смысл, 2) контекст, 3) как применить в жизни. '
@@ -513,13 +586,18 @@ class _VerseExplainSheetState extends ConsumerState<_VerseExplainSheet> {
         )
         .listen(
           (chunk) => _reveal?.add(chunk),
-          onError: (Object e) => setState(() {
-            _failed = true;
-            _loading = false;
-            _text = e is GeminiException
-                ? e.message
-                : 'Не удалось получить объяснение';
-          }),
+          onError: (Object e) {
+            _reveal?.dispose();
+            _reveal = null;
+            if (!mounted) return;
+            setState(() {
+              _failed = true;
+              _loading = false;
+              _text = e is GeminiException
+                  ? e.message
+                  : 'Не удалось получить объяснение';
+            });
+          },
           onDone: () => _reveal?.markStreamDone(),
           cancelOnError: true,
         );
@@ -584,6 +662,10 @@ class _VerseExplainSheetState extends ConsumerState<_VerseExplainSheet> {
                 ),
               ),
             ),
+          if (_failed) ...[
+            const SizedBox(height: 12),
+            SecondaryButton(label: 'Повторить', onPressed: _start),
+          ],
           const SizedBox(height: 14),
           Text(
             'AI может ошибаться. Сверяйте важное с Писанием и священником.',

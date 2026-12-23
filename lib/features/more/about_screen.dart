@@ -22,15 +22,25 @@ class AboutScreen extends StatelessWidget {
         future: PackageInfo.fromPlatform(),
         builder: (context, snap) {
           final info = snap.data;
-          final version = info == null ? '…' : '${info.version} (${info.buildNumber})';
+          final version = info == null
+              ? '…'
+              : '${info.version} (${info.buildNumber})';
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
             children: [
               const Center(child: CrossMark(size: 48)),
               const SizedBox(height: 16),
-              Text(AppBrand.name, textAlign: TextAlign.center, style: t.headlineSmall),
+              Text(
+                AppBrand.name,
+                textAlign: TextAlign.center,
+                style: t.headlineSmall,
+              ),
               const SizedBox(height: 6),
-              Text('Версия $version', textAlign: TextAlign.center, style: t.bodyMedium?.copyWith(color: c.textMuted)),
+              Text(
+                'Версия $version',
+                textAlign: TextAlign.center,
+                style: t.bodyMedium?.copyWith(color: c.textMuted),
+              ),
               const SizedBox(height: 20),
               AppCard(
                 color: c.surfaceWarm,
@@ -68,6 +78,7 @@ class AboutScreen extends StatelessWidget {
                     onTap: () => shareText(
                       '${AppBrand.name} — чтение Библии, молитвы и спокойные ответы на вопросы веры.',
                       subject: AppBrand.name,
+                      context: context,
                     ),
                   ),
                 ],

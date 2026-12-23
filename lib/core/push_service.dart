@@ -14,15 +14,19 @@ import '../state/app_state.dart';
 /// по темам:
 ///   `all`                 — все пользователи;
 ///   `ru` / `int`          — по региону;
-///   `orthodox` / `catholic` / `exploring` — по традиции.
+///   `orthodox` / `catholic` / `exploring` — по традиции (только при согласии).
 /// Чтобы по нажатию открыть экран, в «Доп. параметрах» добавьте ключ
-/// `route` со значением, например, `/read/matt/5` или `/review`.
+/// `route` со значением, например, `/read/matt/5` или `/reflection`.
 class PushService {
   PushService(this._messaging);
   final FirebaseMessaging _messaging;
 
   final Set<String> _topics = {};
+
+  /// Темы, от которых уже отписались за этот запуск.
+  final Set<String> _left = {};
   StreamSubscription<String>? _tokenSub;
+  StreamSubscription<RemoteMessage>? _openedSub;
 
   /// Куда перейти при нажатии на уведомление.
   void Function(String route)? onOpenRoute;
@@ -30,6 +34,7 @@ class PushService {
   static const _allTraditionTopics = [
     'orthodox',
     'catholic',
+    'protestant',
     'exploring',
     'undecided',
   ];
@@ -61,7 +66,7 @@ class PushService {
       if (token != null) await saveToken(token);
       _tokenSub ??= _messaging.onTokenRefresh.listen(saveToken);
 
-      FirebaseMessaging.onMessageOpenedApp.listen(_open);
+      _openedSub ??= FirebaseMessaging.onMessageOpenedApp.listen(_open);
       final initial = await _messaging.getInitialMessage();
       if (initial != null) _open(initial);
     } catch (e) {
@@ -88,26 +93,34 @@ class PushService {
   }
 
   Future<void> _syncTopics(Session session) async {
-    final traditionTopic = session.specialDataConsent
-        ? session.tradition.name
-        : Tradition.undecided.name;
-    final want = {'all', session.region, traditionTopic};
+    final want = {
+      'all',
+      session.region,
+      // Религиозные взгляды — только с отдельного согласия.
+      if (session.traditionConsent) session.tradition.name,
+    };
     for (final t in [..._allRegionTopics, ..._allTraditionTopics]) {
-      if (!want.contains(t) && _topics.contains(t)) {
+      // Подписка могла остаться с прошлого запуска, поэтому снимаем и её.
+      if (!want.contains(t) && !_left.contains(t)) {
         await _messaging.unsubscribeFromTopic(t);
         _topics.remove(t);
+        _left.add(t);
       }
     }
     for (final t in want) {
-      if (_topics.add(t)) await _messaging.subscribeToTopic(t);
+      if (_topics.contains(t)) continue;
+      _left.remove(t);
+      await _messaging.subscribeToTopic(t);
+      _topics.add(t);
     }
   }
 
   /// Токен сохраняется в профиле, чтобы можно было писать конкретному человеку.
   Future<void> saveToken([String? token]) async {
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid == null) return;
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null || user.isAnonymous) return;
+      final uid = user.uid;
       if (Platform.isIOS && await _messaging.getAPNSToken() == null) return;
       token ??= await _messaging.getToken();
       if (token == null) return;
@@ -129,6 +142,22 @@ class PushService {
   /// При выходе: токен удаляется, чтобы уведомления не приходили чужому аккаунту.
   Future<void> reset() async {
     try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null && !user.isAnonymous) {
+        final token = await _messaging.getToken();
+        if (token != null) {
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.uid)
+              .set({
+                'fcmTokens': FieldValue.arrayRemove([token]),
+                'updatedAt': FieldValue.serverTimestamp(),
+              }, SetOptions(merge: true))
+              .catchError((Object e) {
+                debugPrint('Push removeToken: $e');
+              });
+        }
+      }
       for (final t in _topics) {
         await _messaging.unsubscribeFromTopic(t);
       }

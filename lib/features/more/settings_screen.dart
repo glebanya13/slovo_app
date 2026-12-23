@@ -10,6 +10,7 @@ import '../../core/app_actions.dart';
 import '../../core/auth_service.dart';
 import '../../core/biometric_service.dart';
 import '../../core/brand.dart';
+import '../../core/l10n.dart';
 import '../../core/local_reminders.dart';
 import '../../core/tts_service.dart';
 import '../../design/listen_sheet.dart';
@@ -36,45 +37,49 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
 
+    final isEn = context.isEn;
+    final lang = AppLanguage.fromCode(s.localeCode);
+
     return Scaffold(
-      appBar: appHeader(context, 'Настройки'),
+      appBar: appHeader(context, context.tr('Настройки', 'Settings')),
       body: ListView(
         physics: const BouncingScrollPhysics(
           parent: AlwaysScrollableScrollPhysics(),
         ),
         padding: const EdgeInsets.fromLTRB(AppSpace.page, 0, AppSpace.page, 28),
         children: [
-          header('Основные'),
+          header(context.tr('Основные', 'General')),
           FlatSection(
             children: [
               SettingsTile(
                 icon: PhosphorIconsRegular.sunDim,
-                title: 'Тема оформления',
-                value: _themeLabel(s.themeMode),
+                title: context.tr('Тема оформления', 'Appearance'),
+                value: _themeLabel(s.themeMode, isEn: isEn),
                 onTap: () => _pickTheme(context, ref),
               ),
               SettingsTile(
                 icon: PhosphorIconsRegular.translate,
-                title: 'Язык',
-                value: 'Русский',
-                onTap: () =>
-                    showSnack(context, 'Пока доступен только русский язык'),
+                title: context.tr('Язык', 'Language'),
+                value: lang.label,
+                onTap: () => _pickLanguage(context, ref),
               ),
               SettingsTile(
                 icon: PhosphorIconsRegular.church,
-                title: 'Традиция',
-                value: _short(s.tradition),
+                title: context.tr('Традиция', 'Tradition'),
+                value: _short(s.tradition, isEn: isEn),
                 onTap: () => _pickTradition(context, ref),
               ),
               SettingsTile(
                 icon: PhosphorIconsRegular.bell,
-                title: 'Уведомления',
-                value: s.pushEnabled ? 'Вкл.' : 'Выкл.',
+                title: context.tr('Уведомления', 'Notifications'),
+                value: s.pushEnabled
+                    ? context.tr('Вкл.', 'On')
+                    : context.tr('Выкл.', 'Off'),
                 onTap: () => _pickNotifications(context, ref),
               ),
               SettingsTile(
                 icon: PhosphorIconsRegular.userSound,
-                title: 'Голос озвучки',
+                title: context.tr('Голос озвучки', 'Voice'),
                 value:
                     (TtsVoice.values.asNameMap()[s.voice] ?? TtsVoice.primary)
                         .title,
@@ -82,40 +87,47 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
-          header('Конфиденциальность'),
+          header(context.tr('Конфиденциальность', 'Privacy')),
           FlatSection(
             children: [
               SettingsTile(
                 icon: PhosphorIconsRegular.lock,
-                title: 'Приватный AI',
-                subtitle: 'Беседы не сохраняются',
+                title: context.tr('Приватный AI', 'Private AI'),
+                subtitle: context.tr(
+                  'Беседы не сохраняются',
+                  'Conversations are not saved',
+                ),
                 trailing: BrandToggle(
                   value: s.privateAi,
+                  onChanged: n.setPrivateAi,
+                ),
+              ),
+              SettingsTile(
+                icon: PhosphorIconsRegular.church,
+                title: context.tr('Хранить традицию', 'Store my tradition'),
+                subtitle: context.tr(
+                  'Сведения о религиозных взглядах: в аккаунте и для тематических уведомлений. Без согласия — только на этом телефоне.',
+                  'Religious-belief data: in your account and for topic notifications. Without consent it stays on this phone.',
+                ),
+                trailing: BrandToggle(
+                  value: s.traditionConsent,
                   onChanged: (v) {
-                    n.update((x) => x.copyWith(privateAi: v));
-                    if (v) ref.read(chatHistoryProvider.notifier).clear();
+                    n.update((x) => x.copyWith(traditionConsent: v));
+                    final updated = ref.read(sessionProvider);
+                    // Отписка от темы нужна и при выключенных уведомлениях.
+                    if (!v || updated.pushEnabled) {
+                      ref.read(pushServiceProvider).syncTopics(updated);
+                    }
                   },
                 ),
               ),
               SettingsTile(
-                icon: PhosphorIconsRegular.database,
-                title: 'Хранить традицию',
-                subtitle: 'Религиозные взгляды — особая категория данных.',
-                trailing: BrandToggle(
-                  value: s.specialDataConsent,
-                  onChanged: (v) => n.update(
-                    (x) => x.copyWith(
-                      specialDataConsent: v,
-                      tradition: v ? x.tradition : Tradition.undecided,
-                    ),
-                  ),
-                ),
-              ),
-              SettingsTile(
                 icon: PhosphorIconsRegular.sparkle,
-                title: 'AI и озвучка',
-                subtitle:
-                    'Google Gemini и ElevenLabs. Подробнее при включении.',
+                title: context.tr('AI и озвучка', 'AI & voice'),
+                subtitle: context.tr(
+                  'Google Gemini и ElevenLabs. Подробнее при включении.',
+                  'Google Gemini and ElevenLabs. Details when enabled.',
+                ),
                 trailing: BrandToggle(
                   value: s.aiConsent,
                   onChanged: (v) async {
@@ -129,8 +141,10 @@ class SettingsScreen extends ConsumerWidget {
               ),
               SettingsTile(
                 icon: PhosphorIconsRegular.fingerprint,
-                title: 'Face ID и отпечаток',
-                subtitle: s.appLock ? 'Включено' : 'Выключено',
+                title: context.tr('Face ID и отпечаток', 'Face ID & Touch ID'),
+                subtitle: s.appLock
+                    ? context.tr('Включено', 'On')
+                    : context.tr('Выключено', 'Off'),
                 trailing: BrandToggle(
                   value: s.appLock,
                   onChanged: (v) => _toggleAppLock(context, ref, v),
@@ -138,7 +152,10 @@ class SettingsScreen extends ConsumerWidget {
               ),
               SettingsTile(
                 icon: PhosphorIconsRegular.eyeSlash,
-                title: 'Скрывать текст уведомлений',
+                title: context.tr(
+                  'Скрывать текст уведомлений',
+                  'Hide notification text',
+                ),
                 trailing: BrandToggle(
                   value: s.hideNotificationBody,
                   onChanged: (v) =>
@@ -147,66 +164,74 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
-          header('Аккаунт'),
+          header(context.tr('Аккаунт', 'Account')),
           FlatSection(
             children: [
               SettingsTile(
                 icon: PhosphorIconsRegular.downloadSimple,
-                title: 'Экспорт моих данных',
+                title: context.tr('Экспорт моих данных', 'Export my data'),
                 onTap: () => exportUserData(context, ref),
               ),
               if (!s.isGuest)
                 SettingsTile(
                   icon: PhosphorIconsRegular.signOut,
-                  title: 'Выйти',
+                  title: context.tr('Выйти', 'Sign out'),
                   onTap: () => _signOut(context, ref),
                 ),
               SettingsTile(
                 icon: PhosphorIconsRegular.trash,
                 iconColor: c.danger,
-                title: s.isGuest ? 'Удалить мои данные' : 'Удалить аккаунт',
+                title: s.isGuest
+                    ? context.tr('Удалить мои данные', 'Delete my data')
+                    : context.tr('Удалить аккаунт', 'Delete account'),
                 onTap: () => _deleteAccount(context, ref),
               ),
             ],
           ),
-          header('Приложение'),
+          header(context.tr('Приложение', 'App')),
           FlatSection(
             children: [
               SettingsTile(
                 icon: PhosphorIconsRegular.star,
-                title: 'Оценить приложение',
-                onTap: () => openStoreListing(context),
+                title: context.tr('Оценить приложение', 'Rate the app'),
+                onTap: () => openStoreListing(context, review: true),
               ),
               SettingsTile(
                 icon: PhosphorIconsRegular.shareNetwork,
-                title: 'Поделиться с друзьями',
+                title: context.tr(
+                  'Поделиться с друзьями',
+                  'Share with friends',
+                ),
                 onTap: () => shareText(
-                  '${AppBrand.name} — чтение Библии, молитвы и спокойные ответы на вопросы веры.',
-                  subject: AppBrand.name,
+                  appShareMessage(isEn: isEn),
+                  subject: isEn ? AppBrand.nameLatin : AppBrand.name,
+                  context: context,
                 ),
               ),
               SettingsTile(
                 icon: PhosphorIconsRegular.chatTeardropText,
-                title: 'Обратная связь',
+                title: context.tr('Обратная связь', 'Feedback'),
                 onTap: () => sendEmail(
                   context,
                   to: AppBrand.supportEmail,
-                  subject: '${AppBrand.name}: обратная связь',
+                  subject: isEn
+                      ? '${AppBrand.nameLatin}: feedback'
+                      : '${AppBrand.name}: обратная связь',
                 ),
               ),
               SettingsTile(
                 icon: PhosphorIconsRegular.info,
-                title: 'О приложении',
+                title: context.tr('О приложении', 'About'),
                 onTap: () => context.push('/more/about'),
               ),
               SettingsTile(
                 icon: PhosphorIconsRegular.lock,
-                title: 'Конфиденциальность',
+                title: context.tr('Конфиденциальность', 'Privacy Policy'),
                 onTap: () => context.push('/legal/privacy'),
               ),
               SettingsTile(
                 icon: PhosphorIconsRegular.fileText,
-                title: 'Условия использования',
+                title: context.tr('Условия использования', 'Terms of Use'),
                 onTap: () => context.push('/legal/terms'),
               ),
             ],
@@ -215,9 +240,13 @@ class SettingsScreen extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                'Делай мир светлее!',
-                style: scriptStyle(size: 30, color: c.goldStrong),
+              Flexible(
+                child: Text(
+                  context.tr('Делай мир светлее!', 'Make the world brighter!'),
+                  style: scriptStyle(size: 30, color: c.goldStrong),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               const SizedBox(width: 6),
               Icon(PhosphorIconsRegular.heart, color: c.gold, size: 20),
@@ -228,7 +257,10 @@ class SettingsScreen extends ConsumerWidget {
             child: FutureBuilder<PackageInfo>(
               future: PackageInfo.fromPlatform(),
               builder: (_, snap) => Text(
-                'Версия ${snap.data?.version ?? '…'}',
+                context.tr(
+                  'Версия ${snap.data?.version ?? '…'}',
+                  'Version ${snap.data?.version ?? '…'}',
+                ),
                 style: t.bodySmall?.copyWith(color: c.textMuted),
               ),
             ),
@@ -238,11 +270,73 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  static String _themeLabel(String mode) => switch (mode) {
-    'dark' => 'Тёмная',
-    'system' => 'Как в системе',
-    _ => 'Светлая',
-  };
+  static String _themeLabel(String mode, {required bool isEn}) =>
+      switch (mode) {
+        'dark' => isEn ? 'Dark' : 'Тёмная',
+        'system' => isEn ? 'System' : 'Как в системе',
+        _ => isEn ? 'Light' : 'Светлая',
+      };
+
+  void _pickLanguage(
+    BuildContext context,
+    WidgetRef ref,
+  ) => showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    backgroundColor: context.colors.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(AppRadius.sheet),
+      ),
+    ),
+    builder: (sheet) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.page,
+          AppSpace.sm,
+          AppSpace.page,
+          AppSpace.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FlatSection(
+              children: [
+                for (final lang in AppLanguage.values)
+                  SettingsTile(
+                    icon: PhosphorIconsRegular.translate,
+                    title: lang.label,
+                    trailing: ref.read(sessionProvider).localeCode == lang.code
+                        ? Icon(
+                            PhosphorIconsRegular.check,
+                            color: sheet.colors.goldStrong,
+                          )
+                        : const SizedBox.shrink(),
+                    onTap: () {
+                      ref
+                          .read(sessionProvider.notifier)
+                          .update((s) => s.copyWith(localeCode: lang.code));
+                      Navigator.pop(sheet);
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              sheet.tr(
+                'Текст Синодальной Библии и молитвослова пока доступен на русском языке.',
+                'The bundled Synodal Bible and prayer book are currently in Russian.',
+              ),
+              textAlign: TextAlign.center,
+              style: sheet.text.bodySmall?.copyWith(
+                color: sheet.colors.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Future<void> _toggleAppLock(
     BuildContext context,
@@ -260,38 +354,37 @@ class SettingsScreen extends ConsumerWidget {
       final ok = await bio.authenticate(
         reason: 'Подтвердите, чтобы включить защиту приложения',
       );
+      if (!context.mounted) return;
       if (!ok) {
-        if (context.mounted) {
-          showSnack(context, 'Не удалось подтвердить биометрию');
-        }
+        showSnack(context, 'Не удалось подтвердить биометрию');
         return;
       }
       ref
           .read(sessionProvider.notifier)
           .update((s) => s.copyWith(appLock: true));
       ref.read(appUnlockedProvider.notifier).unlock();
-      if (context.mounted) showSnack(context, 'Защита включена');
+      showSnack(context, 'Защита включена');
     } else {
       final ok = await bio.authenticate(
         reason: 'Подтвердите, чтобы выключить защиту',
       );
+      if (!context.mounted) return;
       if (!ok) {
-        if (context.mounted) {
-          showSnack(context, 'Не удалось подтвердить биометрию');
-        }
+        showSnack(context, 'Не удалось подтвердить биометрию');
         return;
       }
       ref
           .read(sessionProvider.notifier)
           .update((s) => s.copyWith(appLock: false));
       ref.read(appUnlockedProvider.notifier).unlock();
-      if (context.mounted) showSnack(context, 'Защита выключена');
+      showSnack(context, 'Защита выключена');
     }
   }
 
   void _pickTheme(BuildContext context, WidgetRef ref) =>
       showModalBottomSheet<void>(
         context: context,
+        useRootNavigator: true,
         backgroundColor: context.colors.surface,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
@@ -299,30 +392,37 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
         builder: (sheet) => SafeArea(
-          child: FlatSection(
-            children: [
-              for (final (id, title) in const [
-                ('light', 'Светлая'),
-                ('dark', 'Тёмная'),
-                ('system', 'Как в системе'),
-              ])
-                SettingsTile(
-                  icon: PhosphorIconsRegular.circle,
-                  title: title,
-                  trailing: ref.read(sessionProvider).themeMode == id
-                      ? Icon(
-                          PhosphorIconsRegular.check,
-                          color: sheet.colors.goldStrong,
-                        )
-                      : const SizedBox.shrink(),
-                  onTap: () {
-                    ref
-                        .read(sessionProvider.notifier)
-                        .update((s) => s.copyWith(themeMode: id));
-                    Navigator.pop(sheet);
-                  },
-                ),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.page,
+              AppSpace.sm,
+              AppSpace.page,
+              AppSpace.lg,
+            ),
+            child: FlatSection(
+              children: [
+                for (final (id, title) in [
+                  ('light', sheet.tr('Светлая', 'Light')),
+                  ('dark', sheet.tr('Тёмная', 'Dark')),
+                  ('system', sheet.tr('Как в системе', 'System')),
+                ])
+                  ListTile(
+                    title: Text(title, style: sheet.text.bodyLarge),
+                    trailing: ref.read(sessionProvider).themeMode == id
+                        ? Icon(
+                            PhosphorIconsRegular.check,
+                            color: sheet.colors.goldStrong,
+                          )
+                        : null,
+                    onTap: () {
+                      ref
+                          .read(sessionProvider.notifier)
+                          .update((s) => s.copyWith(themeMode: id));
+                      Navigator.pop(sheet);
+                    },
+                  ),
+              ],
+            ),
           ),
         ),
       );
@@ -332,6 +432,7 @@ class SettingsScreen extends ConsumerWidget {
     WidgetRef ref,
   ) => showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: context.colors.surface,
     shape: const RoundedRectangleBorder(
@@ -456,11 +557,12 @@ class SettingsScreen extends ConsumerWidget {
     },
   );
 
-  static String _short(Tradition t) => switch (t) {
-    Tradition.orthodox => 'Православие',
-    Tradition.catholic => 'Католицизм',
-    Tradition.exploring => 'Изучаю',
-    Tradition.undecided => 'Не выбрана',
+  static String _short(Tradition t, {bool isEn = false}) => switch (t) {
+    Tradition.orthodox => isEn ? 'Orthodox' : 'Православие',
+    Tradition.catholic => isEn ? 'Catholic' : 'Католицизм',
+    Tradition.protestant => isEn ? 'Protestant' : 'Протестантизм',
+    Tradition.exploring => isEn ? 'Exploring' : 'Изучаю',
+    Tradition.undecided => isEn ? 'Not selected' : 'Не выбрана',
   };
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
@@ -468,13 +570,27 @@ class SettingsScreen extends ConsumerWidget {
       context,
       title: 'Выйти?',
       body:
-          'Все ваши записи, молитвы и список к исповеди будут удалены с этого телефона.',
+          'Данные удалятся с этого телефона. Дневник и молитвы вернутся после входа, а список к исповеди и беседы с AI — нет: они хранятся только здесь.',
       action: 'Выйти',
       danger: true,
     )) {
       return;
     }
-    await ref.read(accountProvider).signOut();
+    final account = ref.read(accountProvider);
+    if (!await account.saveBeforeSignOut()) {
+      if (!context.mounted) return;
+      if (!await showBrandConfirm(
+        context,
+        title: 'Не всё сохранено',
+        body:
+            'Последние записи ещё не отправлены в аккаунт. Если выйти сейчас, они пропадут. Подключитесь к интернету и попробуйте снова.',
+        action: 'Всё равно выйти',
+        danger: true,
+      )) {
+        return;
+      }
+    }
+    await account.signOut();
     if (context.mounted) context.go('/');
   }
 
@@ -492,7 +608,9 @@ class SettingsScreen extends ConsumerWidget {
       return;
     }
     try {
-      await ref.read(accountProvider).deleteAccount();
+      await ref
+          .read(accountProvider)
+          .deleteAccount(promptPassword: () => _askPassword(context));
       if (context.mounted) context.go('/');
     } on AuthCancelled {
       // Пользователь отменил подтверждение входа.
@@ -507,11 +625,22 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  Future<String?> _askPassword(BuildContext context) async {
+    if (!context.mounted) return null;
+    return showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      builder: (_) => const _PasswordConfirmSheet(),
+    );
+  }
+
   void _pickVoice(
     BuildContext context,
     WidgetRef ref,
   ) => showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: context.colors.surface,
     shape: const RoundedRectangleBorder(
@@ -519,98 +648,148 @@ class SettingsScreen extends ConsumerWidget {
         top: Radius.circular(AppRadius.sheet),
       ),
     ),
-    builder: (sheet) => SafeArea(
-      child: FlatSection(
-        children: [
-          for (final v in TtsVoice.values)
-            SettingsTile(
-              icon: PhosphorIconsRegular.userSound,
-              title: v.title,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'Прослушать',
-                    icon: const Icon(PhosphorIconsRegular.playCircle),
-                    onPressed: () {
-                      ref
-                          .read(sessionProvider.notifier)
-                          .update((s) => s.copyWith(voice: v.name));
-                      showListenSheet(
-                        context,
-                        ref,
-                        title: v.title,
-                        text:
-                            'Господи Иисусе Христе, Сыне Божий, помилуй меня.',
-                      );
-                    },
+    builder: (sheet) => Consumer(
+      builder: (sheetContext, sheetRef, _) {
+        final currentVoice = sheetRef.watch(sessionProvider).voice;
+        return SafeArea(
+          child: FlatSection(
+            children: [
+              for (final v in TtsVoice.values)
+                SettingsTile(
+                  icon: PhosphorIconsRegular.userSound,
+                  title: v.title,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Прослушать',
+                        icon: const Icon(PhosphorIconsRegular.playCircle),
+                        onPressed: () {
+                          sheetRef
+                              .read(sessionProvider.notifier)
+                              .update((s) => s.copyWith(voice: v.name));
+                          showListenSheet(
+                            context,
+                            sheetRef,
+                            title: v.title,
+                            text:
+                                'Господи Иисусе Христе, Сыне Божий, помилуй меня.',
+                          );
+                        },
+                      ),
+                      if (currentVoice == v.name)
+                        Icon(
+                          PhosphorIconsRegular.check,
+                          color: sheetContext.colors.goldStrong,
+                        ),
+                    ],
                   ),
-                  if (ref.read(sessionProvider).voice == v.name)
-                    Icon(
-                      PhosphorIconsRegular.check,
-                      color: sheet.colors.goldStrong,
-                    ),
-                ],
-              ),
-              onTap: () {
-                ref
-                    .read(sessionProvider.notifier)
-                    .update((s) => s.copyWith(voice: v.name));
-                Navigator.pop(sheet);
-              },
-            ),
-        ],
-      ),
+                  onTap: () {
+                    sheetRef
+                        .read(sessionProvider.notifier)
+                        .update((s) => s.copyWith(voice: v.name));
+                    Navigator.pop(sheetContext);
+                  },
+                ),
+            ],
+          ),
+        );
+      },
     ),
   );
 
-  void _pickTradition(
-    BuildContext context,
-    WidgetRef ref,
-  ) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: context.colors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadius.sheet),
+  void _pickTradition(BuildContext context, WidgetRef ref) =>
+      showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        backgroundColor: context.colors.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.sheet),
+          ),
+        ),
+        builder: (sheet) => SafeArea(
+          child: FlatSection(
+            children: [
+              for (final t in Tradition.values)
+                SettingsTile(
+                  icon: PhosphorIconsRegular.church,
+                  title: t.title,
+                  subtitle: t.subtitle,
+                  trailing: ref.read(sessionProvider).tradition == t
+                      ? Icon(
+                          PhosphorIconsRegular.check,
+                          color: sheet.colors.goldStrong,
+                        )
+                      : const SizedBox.shrink(),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    final n = ref.read(sessionProvider.notifier);
+                    n.update((s) => s.copyWith(tradition: t));
+                    final updated = ref.read(sessionProvider);
+                    if (updated.pushEnabled) {
+                      ref.read(pushServiceProvider).syncTopics(updated);
+                    }
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _PasswordConfirmSheet extends StatefulWidget {
+  const _PasswordConfirmSheet();
+
+  @override
+  State<_PasswordConfirmSheet> createState() => _PasswordConfirmSheetState();
+}
+
+class _PasswordConfirmSheetState extends State<_PasswordConfirmSheet> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        8,
+        24,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
       ),
-    ),
-    builder: (sheet) => SafeArea(
-      child: FlatSection(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final t in Tradition.values)
-            SettingsTile(
-              icon: PhosphorIconsRegular.church,
-              title: t.title,
-              subtitle: t.subtitle,
-              trailing: ref.read(sessionProvider).tradition == t
-                  ? Icon(
-                      PhosphorIconsRegular.check,
-                      color: sheet.colors.goldStrong,
-                    )
-                  : const SizedBox.shrink(),
-              onTap: () async {
-                Navigator.pop(sheet);
-                final n = ref.read(sessionProvider.notifier);
-                if (t != Tradition.undecided &&
-                    !ref.read(sessionProvider).specialDataConsent) {
-                  final ok = await showBrandConfirm(
-                    context,
-                    title: 'Сохранить традицию?',
-                    body:
-                        'Религиозные взгляды — особая категория персональных данных. Разрешите хранить их, чтобы подстроить приложение.',
-                    action: 'Разрешить',
-                  );
-                  if (!ok) return;
-                  n.update((s) => s.copyWith(specialDataConsent: true));
-                }
-                n.update((s) => s.copyWith(tradition: t));
-                ref
-                    .read(pushServiceProvider)
-                    .syncTopics(ref.read(sessionProvider));
-              },
+          Text('Подтвердите пароль', style: context.text.titleLarge),
+          const SizedBox(height: 8),
+          Text(
+            'Для удаления аккаунта введите текущий пароль.',
+            style: context.text.bodyMedium?.copyWith(
+              color: context.colors.textMuted,
             ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            obscureText: true,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(hintText: 'Пароль'),
+            onSubmitted: (v) => Navigator.pop(context, v),
+          ),
+          const SizedBox(height: 16),
+          PrimaryButton(
+            label: 'Подтвердить и удалить',
+            onPressed: () => Navigator.pop(context, _ctrl.text),
+          ),
         ],
       ),
     ),

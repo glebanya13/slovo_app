@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app/theme.dart';
 import '../design/widgets.dart';
+import 'brand.dart';
 import 'local_store.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -21,10 +22,48 @@ void showSnack(BuildContext context, String text) {
     ..showSnackBar(SnackBar(content: Text(text)));
 }
 
-Future<void> shareText(String text, {String? subject}) async {
+Rect _shareOrigin(BuildContext? context) {
+  if (context != null && context.mounted) {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box != null &&
+        box.hasSize &&
+        box.size.width > 0 &&
+        box.size.height > 0) {
+      return box.localToGlobal(Offset.zero) & box.size;
+    }
+    final size = MediaQuery.maybeSizeOf(context);
+    if (size != null && size.width > 0 && size.height > 0) {
+      return Rect.fromCenter(
+        center: Offset(size.width / 2, size.height / 2),
+        width: 1,
+        height: 1,
+      );
+    }
+  }
+  return const Rect.fromLTWH(100, 100, 1, 1);
+}
+
+Future<void> shareText(
+  String text, {
+  String? subject,
+  BuildContext? context,
+}) async {
   final t = text.trim();
   if (t.isEmpty) return;
-  await SharePlus.instance.share(ShareParams(text: t, subject: subject));
+  try {
+    await SharePlus.instance.share(
+      ShareParams(
+        text: t,
+        subject: subject,
+        sharePositionOrigin: _shareOrigin(context),
+      ),
+    );
+  } catch (_) {
+    await Clipboard.setData(ClipboardData(text: t));
+    if (context != null && context.mounted) {
+      showSnack(context, 'Скопировано в буфер обмена');
+    }
+  }
 }
 
 Future<void> copyText(BuildContext context, String text) async {
@@ -46,33 +85,54 @@ Future<void> callPhone(BuildContext context, String phone) async {
   if (!ok && context.mounted) showSnack(context, 'Не удалось открыть телефон');
 }
 
+/// Письмо в почтовой программе. Не `queryParameters`: они кодируют пробел
+/// как «+», и почта показывает плюсы в теме и тексте.
+Uri mailtoUri(String to, {String subject = '', String body = ''}) => Uri(
+  scheme: 'mailto',
+  path: to,
+  query: [
+    if (subject.isNotEmpty) 'subject=${Uri.encodeComponent(subject)}',
+    if (body.isNotEmpty) 'body=${Uri.encodeComponent(body)}',
+  ].join('&'),
+);
+
+/// Жалоба на ответ AI. Текст виден в письме до отправки, его можно убрать.
+Future<void> reportAiAnswer(BuildContext context, String answer) => sendEmail(
+  context,
+  to: AppBrand.supportEmail,
+  subject: 'Слово: жалоба на ответ AI',
+  body:
+      'Что не так с ответом?\n\n\n— Ответ AI —\n'
+      '${answer.characters.take(1500)}',
+);
+
 Future<void> sendEmail(
   BuildContext context, {
   required String to,
   String subject = '',
   String body = '',
 }) async {
-  final uri = Uri(
-    scheme: 'mailto',
-    path: to,
-    queryParameters: {
-      if (subject.isNotEmpty) 'subject': subject,
-      if (body.isNotEmpty) 'body': body,
-    },
-  );
-  final ok = await openUri(uri);
-  if (!ok && context.mounted) showSnack(context, 'Не удалось открыть почту');
+  final ok = await openUri(mailtoUri(to, subject: subject, body: body));
+  if (!ok && context.mounted) {
+    showSnack(context, 'Не удалось открыть почту. Напишите нам: $to');
+  }
 }
 
-Future<void> openStoreListing(BuildContext context) async {
+Future<void> openStoreListing(
+  BuildContext context, {
+  bool review = false,
+}) async {
   final uri = Platform.isIOS
-      ? Uri.parse('https://apps.apple.com/search?term=%D0%A1%D0%BB%D0%BE%D0%B2%D0%BE')
-      : Uri.parse('https://play.google.com/store/apps/details?id=dev.davinchi.slovo');
+      ? Uri.parse(review ? AppBrand.appStoreReviewUrl : AppBrand.appStoreUrl)
+      : Uri.parse(AppBrand.playStoreUrl);
   final ok = await openUri(uri);
-  if (!ok && context.mounted) showSnack(context, 'Магазин приложений недоступен');
+  if (!ok && context.mounted) {
+    showSnack(context, 'Магазин приложений недоступен');
+  }
 }
 
 Future<void> exportUserData(BuildContext context, WidgetRef ref) async {
+  final origin = _shareOrigin(context);
   final store = ref.read(localStoreProvider);
   final payload = <String, Object?>{
     'exportedAt': DateTime.now().toIso8601String(),
@@ -81,19 +141,35 @@ Future<void> exportUserData(BuildContext context, WidgetRef ref) async {
     'journal': store.readJson('journal'),
     'my_prayers': store.readJson('my_prayers'),
     'reader_marks': store.readJson('reader_marks'),
+    'reading_progress': store.readJson('reading_progress'),
+    'favorite_prayers': store.readJson('favorite_prayers'),
   };
   final dir = await getTemporaryDirectory();
-  final file = File('${dir.path}/slovo_export_${DateTime.now().millisecondsSinceEpoch}.json');
+  final file = File(
+    '${dir.path}/slovo_export_${DateTime.now().millisecondsSinceEpoch}.json',
+  );
   await file.writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
-  await SharePlus.instance.share(ShareParams(
-    files: [XFile(file.path, mimeType: 'application/json')],
-    subject: 'Экспорт данных Слово',
-  ));
+  await SharePlus.instance.share(
+    ShareParams(
+      files: [XFile(file.path, mimeType: 'application/json')],
+      subject: 'Экспорт данных Слово',
+      sharePositionOrigin: origin,
+    ),
+  );
   if (context.mounted) showSnack(context, 'Экспорт готов');
 }
 
 /// Прогрев STT заранее (initialize на iOS может занимать секунды).
-Future<void> warmSpeechToText() => _SttHost.instance.ensureReady();
+/// Только если доступ уже дан: initialize сам запрашивает микрофон, а просить
+/// его можно лишь после нажатия на кнопку микрофона.
+Future<void> warmSpeechToText() async {
+  try {
+    final host = _SttHost.instance;
+    if (await host.speech.hasPermission) await host.ensureReady();
+  } catch (e) {
+    debugPrint('STT: $e');
+  }
+}
 
 class _SttHost {
   _SttHost._();
@@ -102,17 +178,29 @@ class _SttHost {
   final speech = SpeechToText();
   Future<bool>? _ready;
 
-  Future<bool> ensureReady() {
-    _ready ??= speech.initialize(
-      onError: (e) => debugPrint('STT: $e'),
-      onStatus: (s) => debugPrint('STT status: $s'),
-    );
-    return _ready!;
+  Future<bool> ensureReady() => _ready ??= _init();
+
+  Future<bool> _init() async {
+    var ok = false;
+    try {
+      ok = await speech.initialize(
+        onError: (e) => debugPrint('STT: $e'),
+        onStatus: (s) => debugPrint('STT status: $s'),
+      );
+    } catch (e) {
+      debugPrint('STT: $e');
+    }
+    // Отказ не запоминаем: доступ могут дать позже в настройках.
+    if (!ok) _ready = null;
+    return ok;
   }
 }
 
 /// Диктовка в текстовое поле. Возвращает true, если что-то распознано.
-Future<bool> dictateInto(BuildContext context, TextEditingController controller) async {
+Future<bool> dictateInto(
+  BuildContext context,
+  TextEditingController controller,
+) async {
   // Сразу показываем шторку — initialize() иногда долгий.
   if (!context.mounted) return false;
   final sheetReady = Completer<BuildContext>();
@@ -122,62 +210,82 @@ Future<bool> dictateInto(BuildContext context, TextEditingController controller)
   // Параллельно с UI догреваем STT.
   final readyFuture = _SttHost.instance.ensureReady();
 
-  unawaited(showModalBottomSheet<void>(
-    context: context,
-    isDismissible: false,
-    enableDrag: false,
-    builder: (sheet) {
-      if (!sheetReady.isCompleted) sheetReady.complete(sheet);
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(PhosphorIconsRegular.microphone, size: 40, color: sheet.colors.goldStrong),
-              const SizedBox(height: 12),
-              Text('Говорите…', style: sheet.text.titleLarge),
-              const SizedBox(height: 8),
-              Text('Нажмите «Готово», когда закончите', style: sheet.text.bodyMedium?.copyWith(color: sheet.colors.textMuted)),
-              const SizedBox(height: 20),
-              PrimaryButton(
-                label: 'Готово',
-                onPressed: () {
-                  if (!done.isCompleted) done.complete();
-                  Navigator.pop(sheet);
-                },
-              ),
-            ],
+  unawaited(
+    showModalBottomSheet<void>(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (sheet) {
+        if (!sheetReady.isCompleted) sheetReady.complete(sheet);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  PhosphorIconsRegular.microphone,
+                  size: 40,
+                  color: sheet.colors.goldStrong,
+                ),
+                const SizedBox(height: 12),
+                Text('Говорите…', style: sheet.text.titleLarge),
+                const SizedBox(height: 8),
+                Text(
+                  'Нажмите «Готово», когда закончите',
+                  style: sheet.text.bodyMedium?.copyWith(
+                    color: sheet.colors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                PrimaryButton(
+                  label: 'Готово',
+                  onPressed: () {
+                    if (!done.isCompleted) done.complete();
+                    Navigator.pop(sheet);
+                  },
+                ),
+              ],
+            ),
           ),
-        ),
-      );
-    },
-  ).whenComplete(() {
-    if (!done.isCompleted) done.complete();
-  }));
+        );
+      },
+    ).whenComplete(() {
+      if (!done.isCompleted) done.complete();
+    }),
+  );
 
   final sheet = await sheetReady.future;
   final available = await readyFuture;
   if (!available) {
     if (sheet.mounted) Navigator.pop(sheet);
-    if (context.mounted) showSnack(context, 'Распознавание речи недоступно на этом устройстве');
+    if (context.mounted) {
+      showSnack(
+        context,
+        'Голосовой ввод недоступен. Проверьте доступ к микрофону и распознаванию речи в настройках телефона.',
+      );
+    }
     return false;
   }
 
   final speech = _SttHost.instance.speech;
   final stem = controller.text.trimRight();
+  final isEn =
+      context.mounted && Localizations.localeOf(context).languageCode == 'en';
   await speech.listen(
     listenOptions: SpeechListenOptions(
       partialResults: true,
       listenMode: ListenMode.dictation,
-      localeId: 'ru_RU',
+      localeId: isEn ? 'en_US' : 'ru_RU',
       cancelOnError: true,
     ),
     onResult: (r) {
       recognized = r.recognizedWords.trim().isNotEmpty;
       final prefix = stem.isEmpty ? '' : '$stem ';
       controller.text = '$prefix${r.recognizedWords}';
-      controller.selection = TextSelection.collapsed(offset: controller.text.length);
+      controller.selection = TextSelection.collapsed(
+        offset: controller.text.length,
+      );
     },
   );
 

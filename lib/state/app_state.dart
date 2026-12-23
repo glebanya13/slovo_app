@@ -1,15 +1,16 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show ThemeMode;
+import 'package:flutter/material.dart' show Locale, ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/local_store.dart';
 
-enum Tradition { orthodox, catholic, exploring, undecided }
+enum Tradition { orthodox, catholic, protestant, exploring, undecided }
 
 extension TraditionX on Tradition {
   String get title => switch (this) {
     Tradition.orthodox => 'Православие',
     Tradition.catholic => 'Католицизм',
+    Tradition.protestant => 'Протестантизм',
     Tradition.exploring => 'Изучаю христианство',
     Tradition.undecided => 'Пока не определился',
   };
@@ -19,6 +20,8 @@ extension TraditionX on Tradition {
       'Синодальный перевод, юлианский календарь, православный молитвослов',
     Tradition.catholic =>
       'Католический канон, литургический календарь, Катехизис',
+    Tradition.protestant =>
+      '66 канонических книг Писания, ответы с опорой на Библию',
     Tradition.exploring => 'Общехристианские ответы, где нужно — обе позиции',
     Tradition.undecided => 'Можно выбрать позже в настройках',
   };
@@ -37,14 +40,15 @@ class Session {
     this.signedIn = false,
     this.name = '',
     this.tradition = Tradition.undecided,
+    this.traditionConsent = false,
     this.goals = const {},
     this.aiConsent = false,
-    this.specialDataConsent = false,
     this.privateAi = false,
     this.region = 'ru',
     this.joinedAt,
     this.voice = 'primary',
     this.themeMode = 'light',
+    this.localeCode = 'ru',
     this.pushEnabled = true,
     this.hideNotificationBody = false,
     this.appLock = false,
@@ -54,15 +58,19 @@ class Session {
     this.morningMinute = 0,
     this.eveningHour = 21,
     this.eveningMinute = 0,
+    this.readerScale = 1.0,
   });
 
   final bool onboarded;
   final bool signedIn;
   final String name;
   final Tradition tradition;
+
+  /// Отдельное согласие хранить традицию в аккаунте и подбирать по ней
+  /// уведомления. Без него традиция остаётся на устройстве.
+  final bool traditionConsent;
   final Set<String> goals;
   final bool aiConsent;
-  final bool specialDataConsent;
   final bool privateAi;
 
   /// Контур хранения данных: ru — РФ и СНГ, int — остальные страны (раздел 2 ТЗ).
@@ -76,6 +84,9 @@ class Session {
 
   /// Тема: light / dark / system.
   final String themeMode;
+
+  /// Язык интерфейса: ru / en.
+  final String localeCode;
 
   /// Разрешены ли push-уведомления в приложении.
   final bool pushEnabled;
@@ -92,6 +103,7 @@ class Session {
   final int morningMinute;
   final int eveningHour;
   final int eveningMinute;
+  final double readerScale;
 
   bool get isGuest => !signedIn;
 
@@ -101,19 +113,23 @@ class Session {
     _ => ThemeMode.light,
   };
 
+  Locale get appLocale =>
+      localeCode == 'en' ? const Locale('en') : const Locale('ru');
+
   Session copyWith({
     bool? onboarded,
     bool? signedIn,
     String? name,
     Tradition? tradition,
+    bool? traditionConsent,
     Set<String>? goals,
     bool? aiConsent,
-    bool? specialDataConsent,
     bool? privateAi,
     String? region,
     DateTime? joinedAt,
     String? voice,
     String? themeMode,
+    String? localeCode,
     bool? pushEnabled,
     bool? hideNotificationBody,
     bool? appLock,
@@ -123,19 +139,21 @@ class Session {
     int? morningMinute,
     int? eveningHour,
     int? eveningMinute,
+    double? readerScale,
   }) => Session(
     onboarded: onboarded ?? this.onboarded,
     signedIn: signedIn ?? this.signedIn,
     name: name ?? this.name,
     tradition: tradition ?? this.tradition,
+    traditionConsent: traditionConsent ?? this.traditionConsent,
     goals: goals ?? this.goals,
     aiConsent: aiConsent ?? this.aiConsent,
-    specialDataConsent: specialDataConsent ?? this.specialDataConsent,
     privateAi: privateAi ?? this.privateAi,
     region: region ?? this.region,
     joinedAt: joinedAt ?? this.joinedAt,
     voice: voice ?? this.voice,
     themeMode: themeMode ?? this.themeMode,
+    localeCode: localeCode ?? this.localeCode,
     pushEnabled: pushEnabled ?? this.pushEnabled,
     hideNotificationBody: hideNotificationBody ?? this.hideNotificationBody,
     appLock: appLock ?? this.appLock,
@@ -145,22 +163,24 @@ class Session {
     morningMinute: morningMinute ?? this.morningMinute,
     eveningHour: eveningHour ?? this.eveningHour,
     eveningMinute: eveningMinute ?? this.eveningMinute,
+    readerScale: readerScale ?? this.readerScale,
   );
 
   Map<String, Object?> toJson() => {
     'onboarded': onboarded,
     'signedIn': signedIn,
     'name': name,
-    // Особая категория данных хранится только с согласия (раздел 2.2 ТЗ).
-    'tradition': specialDataConsent ? tradition.name : Tradition.undecided.name,
+    'tradition': tradition.name,
+    'traditionConsent': traditionConsent,
     'goals': goals.toList(),
-    'aiConsent': aiConsent,
-    'specialDataConsent': specialDataConsent,
+    // V2: текст согласия уточнён (традиция передаётся в AI) — спрашиваем заново.
+    'aiConsentV2': aiConsent,
     'privateAi': privateAi,
     'region': region,
     'joinedAt': joinedAt?.toIso8601String(),
     'voice': voice,
     'themeMode': themeMode,
+    'localeCode': localeCode,
     'pushEnabled': pushEnabled,
     'hideNotificationBody': hideNotificationBody,
     'appLock': appLock,
@@ -170,31 +190,45 @@ class Session {
     'morningMinute': morningMinute,
     'eveningHour': eveningHour,
     'eveningMinute': eveningMinute,
+    'readerScale': readerScale,
   };
 
   factory Session.fromJson(Map<String, Object?> j) => Session(
-    onboarded: j['onboarded'] as bool? ?? false,
-    signedIn: j['signedIn'] as bool? ?? false,
-    name: j['name'] as String? ?? '',
+    onboarded: j['onboarded'] is bool ? j['onboarded'] as bool : false,
+    signedIn: j['signedIn'] is bool ? j['signedIn'] as bool : false,
+    name: j['name'] is String ? j['name'] as String : '',
     tradition:
         Tradition.values.asNameMap()[j['tradition']] ?? Tradition.undecided,
-    goals: {...(j['goals'] as List? ?? const []).cast<String>()},
-    aiConsent: j['aiConsent'] as bool? ?? false,
-    specialDataConsent: j['specialDataConsent'] as bool? ?? false,
-    privateAi: j['privateAi'] as bool? ?? false,
-    region: j['region'] as String? ?? 'ru',
-    joinedAt: DateTime.tryParse(j['joinedAt'] as String? ?? ''),
-    voice: j['voice'] as String? ?? 'primary',
-    themeMode: j['themeMode'] as String? ?? 'light',
-    pushEnabled: j['pushEnabled'] as bool? ?? true,
-    hideNotificationBody: j['hideNotificationBody'] as bool? ?? false,
-    appLock: j['appLock'] as bool? ?? false,
-    morningReminder: j['morningReminder'] as bool? ?? true,
-    eveningReminder: j['eveningReminder'] as bool? ?? true,
-    morningHour: j['morningHour'] as int? ?? 8,
-    morningMinute: j['morningMinute'] as int? ?? 0,
-    eveningHour: j['eveningHour'] as int? ?? 21,
-    eveningMinute: j['eveningMinute'] as int? ?? 0,
+    traditionConsent: j['traditionConsent'] == true,
+    goals: {
+      for (final e in (j['goals'] is List ? j['goals'] as List : const []))
+        if (e is String) e,
+    },
+    aiConsent: j['aiConsentV2'] == true,
+    privateAi: j['privateAi'] is bool ? j['privateAi'] as bool : false,
+    region: j['region'] is String ? j['region'] as String : 'ru',
+    joinedAt: j['joinedAt'] is String
+        ? DateTime.tryParse(j['joinedAt'] as String)
+        : null,
+    voice: j['voice'] is String ? j['voice'] as String : 'primary',
+    themeMode: j['themeMode'] is String ? j['themeMode'] as String : 'light',
+    localeCode: j['localeCode'] == 'en' ? 'en' : 'ru',
+    pushEnabled: j['pushEnabled'] is bool ? j['pushEnabled'] as bool : true,
+    hideNotificationBody: j['hideNotificationBody'] is bool
+        ? j['hideNotificationBody'] as bool
+        : false,
+    appLock: j['appLock'] is bool ? j['appLock'] as bool : false,
+    morningReminder: j['morningReminder'] is bool
+        ? j['morningReminder'] as bool
+        : true,
+    eveningReminder: j['eveningReminder'] is bool
+        ? j['eveningReminder'] as bool
+        : true,
+    morningHour: (j['morningHour'] as num?)?.toInt() ?? 8,
+    morningMinute: (j['morningMinute'] as num?)?.toInt() ?? 0,
+    eveningHour: (j['eveningHour'] as num?)?.toInt() ?? 21,
+    eveningMinute: (j['eveningMinute'] as num?)?.toInt() ?? 0,
+    readerScale: (j['readerScale'] as num?)?.toDouble() ?? 1.0,
   );
 }
 
@@ -204,8 +238,7 @@ class SessionNotifier extends Notifier<Session> {
   @override
   Session build() {
     final j = ref.read(localStoreProvider).readJson(_key);
-    final s = j is Map<String, Object?> ? Session.fromJson(j) : const Session();
-    return _enforceConsent(s);
+    return j is Map<String, Object?> ? Session.fromJson(j) : const Session();
   }
 
   @override
@@ -214,22 +247,20 @@ class SessionNotifier extends Notifier<Session> {
     ref.read(localStoreProvider).writeJson(_key, value.toJson());
   }
 
-  /// Религиозные взгляды считаются особыми данными: без явного согласия
-  /// традиция не сохраняется и не используется ни локально, ни в запросах.
-  static Session _enforceConsent(Session s) =>
-      s.specialDataConsent || s.tradition == Tradition.undecided
-      ? s
-      : s.copyWith(tradition: Tradition.undecided);
+  void update(Session Function(Session s) fn) => state = fn(state);
 
-  void update(Session Function(Session s) fn) =>
-      state = _enforceConsent(fn(state));
+  /// «Приватный AI»: при включении удаляются и беседы, и сохранённые ответы.
+  void setPrivateAi(bool value) {
+    update((s) => s.copyWith(privateAi: value));
+    if (!value) return;
+    ref.read(chatHistoryProvider.notifier).clear();
+    ref.read(aiCacheProvider.notifier).clear();
+  }
 
-  void finishOnboarding({required bool signedIn}) => state = _enforceConsent(
-    state.copyWith(
-      onboarded: true,
-      signedIn: signedIn,
-      joinedAt: state.joinedAt ?? DateTime.now(),
-    ),
+  void finishOnboarding({required bool signedIn}) => state = state.copyWith(
+    onboarded: true,
+    signedIn: signedIn,
+    joinedAt: state.joinedAt ?? DateTime.now(),
   );
 
   /// Выход: все локальные данные удаляются с устройства.
@@ -241,6 +272,7 @@ class SessionNotifier extends Notifier<Session> {
     ref.invalidate(favoritePrayersProvider);
     ref.invalidate(aiCacheProvider);
     ref.invalidate(confessionListProvider);
+    ref.invalidate(chatHistoryProvider);
     ref.invalidate(readerMarksProvider);
     ref.invalidate(readingProgressProvider);
     super.state = const Session();
@@ -263,8 +295,11 @@ class PracticesNotifier extends Notifier<Set<String>> {
   @override
   Set<String> build() {
     final j = ref.read(localStoreProvider).readJson(_key);
-    if (j is Map && j['date'] == _today()) {
-      return {...(j['done'] as List).cast<String>()};
+    if (j is Map && j['date'] == _today() && j['done'] is List) {
+      return {
+        for (final e in j['done'] as List)
+          if (e is String) e,
+      };
     }
     return const {};
   }
@@ -303,13 +338,15 @@ class JournalEntry {
     'mood': mood,
   };
   factory JournalEntry.fromJson(Map<String, Object?> j) => JournalEntry(
-    date: DateTime.parse(j['date']! as String),
-    text: j['text']! as String,
-    mood: j['mood'] as int? ?? 2,
+    date:
+        (j['date'] is String ? DateTime.tryParse(j['date'] as String) : null) ??
+        DateTime.now(),
+    text: j['text'] is String ? j['text'] as String : '',
+    mood: ((j['mood'] as num?)?.toInt() ?? 2).clamp(0, 4),
   );
 }
 
-/// Дневник — в защищённом хранилище устройства.
+/// Дневник — в защищённом хранилище; после входа синхронизируется с аккаунтом.
 class JournalNotifier extends Notifier<List<JournalEntry>> {
   static const _key = 'journal';
 
@@ -319,7 +356,7 @@ class JournalNotifier extends Notifier<List<JournalEntry>> {
     if (j is! List) return const [];
     return [
       for (final e in j)
-        JournalEntry.fromJson((e as Map).cast<String, Object?>()),
+        if (e is Map) JournalEntry.fromJson(e.cast<String, Object?>()),
     ];
   }
 
@@ -331,7 +368,14 @@ class JournalNotifier extends Notifier<List<JournalEntry>> {
   }
 
   void add(JournalEntry e) => _save([e, ...state]);
-  void remove(JournalEntry e) => _save([...state]..remove(e));
+
+  /// Сравниваем по содержанию: после синхронизации объекты создаются заново.
+  void remove(JournalEntry e) {
+    final i = state.indexWhere(
+      (x) => x.date == e.date && x.text == e.text && x.mood == e.mood,
+    );
+    if (i >= 0) _save([...state]..removeAt(i));
+  }
 }
 
 final journalProvider = NotifierProvider<JournalNotifier, List<JournalEntry>>(
@@ -355,9 +399,9 @@ class MyPrayer {
     'ai': aiGenerated,
   };
   factory MyPrayer.fromJson(Map<String, Object?> j) => MyPrayer(
-    title: j['title']! as String,
-    text: j['text']! as String,
-    aiGenerated: j['ai'] as bool? ?? false,
+    title: j['title'] is String ? j['title'] as String : '',
+    text: j['text'] is String ? j['text'] as String : '',
+    aiGenerated: j['ai'] is bool ? j['ai'] as bool : false,
   );
 }
 
@@ -369,7 +413,8 @@ class MyPrayersNotifier extends Notifier<List<MyPrayer>> {
     final j = ref.read(localStoreProvider).readJson(_key);
     if (j is! List) return const [];
     return [
-      for (final e in j) MyPrayer.fromJson((e as Map).cast<String, Object?>()),
+      for (final e in j)
+        if (e is Map) MyPrayer.fromJson(e.cast<String, Object?>()),
     ];
   }
 
@@ -396,7 +441,10 @@ class FavoritePrayersNotifier extends Notifier<Set<String>> {
   Set<String> build() {
     final j = ref.read(localStoreProvider).readJson(_key);
     if (j is! List) return const {};
-    return {...j.cast<String>()};
+    return {
+      for (final e in j)
+        if (e is String) e,
+    };
   }
 
   void _save(Set<String> v) {
@@ -432,8 +480,8 @@ class AiCacheEntry {
   };
 
   factory AiCacheEntry.fromJson(Map<String, Object?> j) => AiCacheEntry(
-    question: j['q']! as String,
-    answer: j['a']! as String,
+    question: j['q'] is String ? j['q'] as String : '',
+    answer: j['a'] is String ? j['a'] as String : '',
     updatedAt:
         DateTime.tryParse(j['at'] as String? ?? '') ??
         DateTime.fromMillisecondsSinceEpoch(0),
@@ -448,14 +496,72 @@ class AiCacheNotifier extends Notifier<Map<String, AiCacheEntry>> {
   @override
   Map<String, AiCacheEntry> build() {
     final j = ref.read(localStoreProvider).readJson(_key);
-    if (j is! Map) return const {};
-    return {
-      for (final e in j.entries)
-        e.key as String: AiCacheEntry.fromJson(
-          (e.value as Map).cast<String, Object?>(),
-        ),
-    };
+    final userCache = <String, AiCacheEntry>{};
+    if (j is Map) {
+      for (final e in j.entries) {
+        if (e.key is String && e.value is Map) {
+          final entry = AiCacheEntry.fromJson(
+            (e.value as Map).cast<String, Object?>(),
+          );
+          if (entry.question.isNotEmpty && entry.answer.isNotEmpty) {
+            userCache[e.key as String] = entry;
+          }
+        }
+      }
+    }
+    return {..._defaultSeed, ...userCache};
   }
+
+  static final Map<String, AiCacheEntry> _defaultSeed = () {
+    final now = DateTime.now();
+    final items = <(String, String)>[
+      (
+        'Почему Бог допускает страдания?',
+        'Бог не сотворил зло и страдания — они вошли в мир через грехопадение и выбор человека. '
+            'Господь уважает свободу нашей воли, но преображает даже скорби для духовного взросления и сострадания (Рим 8:28). '
+            'Христос Сам разделил с нами страдание на Кресте, показав, что боль не бессмысленна и побеждена Воскресением.',
+      ),
+      (
+        'Что такое Троица?',
+        'Троица — основа христианской веры: Бог един по Своему существу, но троичен в Лицах — Отец, Сын и Святой Дух. '
+            'Это не три бога, а один Бог в совершенном единстве любви. '
+            'Отец предвечно рождает Сына и изводит Святого Духа, открываясь нам через Христа.',
+      ),
+      (
+        'Как простить человека, который меня обидел?',
+        'Прощение — это не оправдание чужого проступка, а освобождение своего сердца от горечи и мести (Мф 6:14–15). '
+            'Начните с короткой молитвы за обидчика: «Господи, благослови его и умири моё сердце». '
+            'Если простить тяжело — просите Бога о благодати, ведь прощение часто требует времени.',
+      ),
+      (
+        'Почему христиане молятся святым?',
+        'Молитва святым — это просьба об их молитвенном предстательстве перед Богом, как мы просим молиться за нас близких людей. '
+            'У Бога все живы (Лк 20:38), и святые, пребывая в небесной Церкви, предстоят пред Господом в любви к нам.',
+      ),
+      (
+        'Что значит «Предай Господу дела твои»?',
+        'Слова из Притчей (16:3) значат доверить свои намерения Богу: трудиться честно, но результат и будущее отдавать в руки Божьи, прося Его благословения на всякое доброе дело.',
+      ),
+      (
+        'Сравни: что такое Евхаристия в православии и католицизме?',
+        'И в православии, и в католицизме Евхаристия — истинное Тело и Кровь Христа. '
+            'Православие совершает Таинство на квасном хлебе с акцентом на эпиклезу (призывание Святого Духа). '
+            'Католическая традиция использует пресный хлеб (облатки) и акцентирует установительные слова Спасителя.',
+      ),
+    ];
+
+    final map = <String, AiCacheEntry>{};
+    for (final t in Tradition.values) {
+      for (final (q, a) in items) {
+        map[keyFor(q, t)] = AiCacheEntry(
+          question: q,
+          answer: a,
+          updatedAt: now,
+        );
+      }
+    }
+    return map;
+  }();
 
   static String keyFor(String question, Tradition t) =>
       '${t.name}|${question.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ')}';
@@ -465,6 +571,7 @@ class AiCacheNotifier extends Notifier<Map<String, AiCacheEntry>> {
     required String answer,
     required Tradition tradition,
   }) {
+    if (ref.read(sessionProvider).privateAi) return;
     if (question.trim().isEmpty || answer.trim().isEmpty) return;
     final k = keyFor(question, tradition);
     final next = {
@@ -483,6 +590,12 @@ class AiCacheNotifier extends Notifier<Map<String, AiCacheEntry>> {
     ref.read(localStoreProvider).writeJson(_key, {
       for (final e in trimmed.entries) e.key: e.value.toJson(),
     });
+  }
+
+  /// Удалить сохранённые ответы; остаются только встроенные.
+  void clear() {
+    state = _defaultSeed;
+    ref.read(localStoreProvider).writeJson(_key, const <String, Object?>{});
   }
 
   AiCacheEntry? get(String question, Tradition tradition) =>
@@ -516,12 +629,12 @@ class StoredChatMessage {
 
   factory StoredChatMessage.fromJson(Map<String, Object?> j) =>
       StoredChatMessage(
-        fromUser: j['u'] as bool? ?? true,
-        text: j['t'] as String? ?? '',
+        fromUser: j['u'] is bool ? j['u'] as bool : true,
+        text: j['t'] is String ? j['t'] as String : '',
         at:
-            DateTime.tryParse(j['at'] as String? ?? '') ??
+            (j['at'] is String ? DateTime.tryParse(j['at'] as String) : null) ??
             DateTime.fromMillisecondsSinceEpoch(0),
-        failed: j['f'] as bool? ?? false,
+        failed: j['f'] is bool ? j['f'] as bool : false,
       );
 }
 
@@ -576,7 +689,11 @@ class ConfessionListNotifier extends Notifier<List<String>> {
   @override
   List<String> build() {
     final j = ref.read(localStoreProvider).readJson(_key);
-    return j is List ? j.cast<String>() : const [];
+    if (j is! List) return const [];
+    return [
+      for (final e in j)
+        if (e is String) e,
+    ];
   }
 
   void _save(List<String> v) {
@@ -625,7 +742,10 @@ class ChapterMarks {
     'l': liked,
   };
   factory ChapterMarks.fromJson(Map<String, Object?> j) => ChapterMarks(
-    highlights: {...(j['h'] as List? ?? const []).cast<int>()},
+    highlights: {
+      for (final e in (j['h'] is List ? j['h'] as List : const []))
+        if (e is int) e else if (e is num) e.toInt(),
+    },
     bookmarked: j['b'] as bool? ?? false,
     liked: j['l'] as bool? ?? false,
   );
@@ -640,9 +760,10 @@ class ReaderMarksNotifier extends Notifier<Map<String, ChapterMarks>> {
     if (j is! Map) return const {};
     return {
       for (final e in j.entries)
-        e.key as String: ChapterMarks.fromJson(
-          (e.value as Map).cast<String, Object?>(),
-        ),
+        if (e.key is String && e.value is Map)
+          e.key as String: ChapterMarks.fromJson(
+            (e.value as Map).cast<String, Object?>(),
+          ),
     };
   }
 
@@ -684,9 +805,9 @@ class ReadingSpot {
   };
 
   factory ReadingSpot.fromJson(Map<String, Object?> j) => ReadingSpot(
-    bookId: j['bookId']! as String,
-    chapter: j['chapter'] as int? ?? 1,
-    verse: j['verse'] as int? ?? 1,
+    bookId: j['bookId'] is String ? j['bookId'] as String : '',
+    chapter: (j['chapter'] as num?)?.toInt() ?? 1,
+    verse: (j['verse'] as num?)?.toInt() ?? 1,
     updatedAt:
         DateTime.tryParse(j['updatedAt'] as String? ?? '') ??
         DateTime.fromMillisecondsSinceEpoch(0),
@@ -700,12 +821,16 @@ class ReadingProgressNotifier extends Notifier<Map<String, ReadingSpot>> {
   Map<String, ReadingSpot> build() {
     final j = ref.read(localStoreProvider).readJson(_key);
     if (j is! Map) return const {};
-    return {
-      for (final e in j.entries)
-        e.key as String: ReadingSpot.fromJson(
+    final out = <String, ReadingSpot>{};
+    for (final e in j.entries) {
+      if (e.key is String && e.value is Map) {
+        final spot = ReadingSpot.fromJson(
           (e.value as Map).cast<String, Object?>(),
-        ),
-    };
+        );
+        if (spot.bookId.isNotEmpty) out[e.key as String] = spot;
+      }
+    }
+    return out;
   }
 
   void save({required String bookId, required int chapter, int verse = 1}) {

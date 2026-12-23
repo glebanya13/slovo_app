@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-SRC="/Users/gleb/Documents/Leonid/slovo-app/site-patch"
+SRC="/Users/gleb/Documents/Leonid/slovo_app/site-patch"
 DST="/Users/gleb/Documents/GitHub/glebanya13/davinchi.dev"
 TS=$(date +%Y%m%d-%H%M%S)
 

@@ -3,7 +3,8 @@ import 'package:local_auth/local_auth.dart';
 
 /// Face ID / Touch ID / отпечаток пальца.
 class BiometricService {
-  BiometricService({LocalAuthentication? auth}) : _auth = auth ?? LocalAuthentication();
+  BiometricService({LocalAuthentication? auth})
+    : _auth = auth ?? LocalAuthentication();
   final LocalAuthentication _auth;
 
   Future<bool> get isAvailable async {
@@ -28,11 +29,13 @@ class BiometricService {
   }
 
   /// Запрос разблокировки. true — успех.
-  Future<bool> authenticate({String reason = 'Подтвердите вход в Слово'}) async {
+  Future<bool> authenticate({
+    String reason = 'Подтвердите вход в Слово',
+  }) async {
     try {
       return await _auth.authenticate(
         localizedReason: reason,
-        biometricOnly: true,
+        biometricOnly: false,
         persistAcrossBackgrounding: true,
       );
     } catch (_) {
@@ -41,7 +44,9 @@ class BiometricService {
   }
 }
 
-final biometricServiceProvider = Provider<BiometricService>((_) => BiometricService());
+final biometricServiceProvider = Provider<BiometricService>(
+  (_) => BiometricService(),
+);
 
 /// Разблокировано ли приложение в текущем запуске (не пишется на диск).
 class AppUnlockedNotifier extends Notifier<bool> {
@@ -52,4 +57,6 @@ class AppUnlockedNotifier extends Notifier<bool> {
   void lock() => state = false;
 }
 
-final appUnlockedProvider = NotifierProvider<AppUnlockedNotifier, bool>(AppUnlockedNotifier.new);
+final appUnlockedProvider = NotifierProvider<AppUnlockedNotifier, bool>(
+  AppUnlockedNotifier.new,
+);
