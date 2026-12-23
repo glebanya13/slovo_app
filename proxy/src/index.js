@@ -241,7 +241,9 @@ async function requireUser(request, env) {
   }
 }
 
-const ALLOWED_GEMINI_MODELS = new Set(['gemini-2.5-flash']);
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+// Старые версии приложения присылают gemini-2.5-flash — им отвечает модель по умолчанию.
+const ALLOWED_GEMINI_MODELS = new Set([DEFAULT_GEMINI_MODEL]);
 const ALLOWED_TTS_MODELS = new Set(['eleven_flash_v2_5']);
 const ALLOWED_VOICES = new Set(['OmiN5OoGtndz0F9qqRP1']);
 const ALLOWED_TRADITIONS = new Set(['orthodox', 'catholic', 'protestant', 'exploring', 'undecided']);
@@ -281,12 +283,10 @@ async function handleGemini(request, env) {
   if (!contents) {
     return json(400, { error: { message: 'Invalid contents' } });
   }
-  const model = ALLOWED_GEMINI_MODELS.has(body.model) ? body.model : 'gemini-2.5-flash';
+  const model = ALLOWED_GEMINI_MODELS.has(body.model) ? body.model : DEFAULT_GEMINI_MODEL;
   const genCfg = body.generationConfig && typeof body.generationConfig === 'object' ? body.generationConfig : {};
   const rawMax = Number(genCfg.maxOutputTokens);
   const maxOutputTokens = Math.min(Math.max(Number.isFinite(rawMax) && rawMax > 0 ? rawMax : 2400, 64), 4096);
-  const rawTemp = Number(genCfg.temperature);
-  const temperature = Math.min(Math.max(Number.isFinite(rawTemp) && genCfg.temperature !== undefined && genCfg.temperature !== null ? rawTemp : 0.6, 0), 1.5);
   const tradition = ALLOWED_TRADITIONS.has(body.tradition) ? body.tradition : 'undecided';
   const language = body.language === 'en' ? 'en' : 'ru';
 
@@ -296,9 +296,9 @@ async function handleGemini(request, env) {
     },
     contents,
     generationConfig: {
-      temperature,
+      // Для Gemini 3 temperature устарела, а thinkingBudget заменён на thinkingLevel.
       maxOutputTokens,
-      thinkingConfig: { thinkingBudget: 0 },
+      thinkingConfig: { thinkingLevel: 'minimal' },
     },
   };
 

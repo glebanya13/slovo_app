@@ -9,7 +9,7 @@ import 'api_proxy.dart';
 
 const _model = String.fromEnvironment(
   'GEMINI_MODEL',
-  defaultValue: 'gemini-2.5-flash',
+  defaultValue: 'gemini-3.5-flash-lite',
 );
 
 class ChatTurn {
@@ -105,9 +105,8 @@ class GeminiService {
         },
     ],
     'generationConfig': {
-      'temperature': 0.6,
       'maxOutputTokens': 2400,
-      'thinkingConfig': {'thinkingBudget': 0},
+      'thinkingConfig': {'thinkingLevel': 'minimal'},
     },
     'model': _model,
   };
@@ -150,7 +149,7 @@ class GeminiService {
             ],
           },
       ],
-      'generationConfig': {'temperature': 0.6, 'maxOutputTokens': 2400},
+      'generationConfig': {'maxOutputTokens': 2400},
       'model': _model,
     };
     final request = http.Request('POST', proxyEndpoint('geminiStream'))

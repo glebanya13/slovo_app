@@ -53,7 +53,7 @@ To set up and run the project locally, follow these steps:
      "GEMINI_API_KEY": "your_gemini_api_key",
      "ELEVENLABS_API_KEY": "your_elevenlabs_api_key",
      "ELEVENLABS_VOICE_ID": "OmiN5OoGtndz0F9qqRP1",
-     "GEMINI_MODEL": "gemini-2.5-flash"
+     "GEMINI_MODEL": "gemini-3.5-flash-lite"
    }
    ```
 

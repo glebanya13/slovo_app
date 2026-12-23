@@ -43,6 +43,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   DateTime _lastScrollCheck = DateTime.fromMillisecondsSinceEpoch(0);
   Offset? _swipeStart;
 
+  /// Идёт прокрутка к стиху из ссылки — прогресс чтения она не меняет.
+  bool _jumping = false;
+
   @override
   void initState() {
     super.initState();
@@ -60,11 +63,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       if (target != null) {
         final ctx = _verseKeys[target]?.currentContext;
         if (ctx != null) {
-          Scrollable.ensureVisible(
-            ctx,
-            alignment: 0.2,
-            duration: const Duration(milliseconds: 300),
-          );
+          _jumping = true;
+          Scrollable.ensureVisible(ctx, alignment: 0.2);
+          _jumping = false;
         }
       }
     });
@@ -93,7 +94,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   }
 
   void _onScroll() {
-    if (!_scroll.hasClients || !mounted) return;
+    if (_jumping || !_scroll.hasClients || !mounted) return;
     final now = DateTime.now();
     if (now.difference(_lastScrollCheck).inMilliseconds < 120) return;
     _lastScrollCheck = now;
@@ -232,6 +233,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   },
                   child: ListView.builder(
                     controller: _scroll,
+                    // Глава строится целиком: иначе далёкого стиха ещё нет
+                    // на экране и прокрутить к нему нельзя.
+                    cacheExtent: 1e6,
                     physics: const BouncingScrollPhysics(
                       parent: AlwaysScrollableScrollPhysics(),
                     ),
