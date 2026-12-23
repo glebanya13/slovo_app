@@ -85,22 +85,37 @@ Future<void> callPhone(BuildContext context, String phone) async {
   if (!ok && context.mounted) showSnack(context, 'Не удалось открыть телефон');
 }
 
+/// Письмо в почтовой программе. Не `queryParameters`: они кодируют пробел
+/// как «+», и почта показывает плюсы в теме и тексте.
+Uri mailtoUri(String to, {String subject = '', String body = ''}) => Uri(
+  scheme: 'mailto',
+  path: to,
+  query: [
+    if (subject.isNotEmpty) 'subject=${Uri.encodeComponent(subject)}',
+    if (body.isNotEmpty) 'body=${Uri.encodeComponent(body)}',
+  ].join('&'),
+);
+
+/// Жалоба на ответ AI. Текст виден в письме до отправки, его можно убрать.
+Future<void> reportAiAnswer(BuildContext context, String answer) => sendEmail(
+  context,
+  to: AppBrand.supportEmail,
+  subject: 'Слово: жалоба на ответ AI',
+  body:
+      'Что не так с ответом?\n\n\n— Ответ AI —\n'
+      '${answer.characters.take(1500)}',
+);
+
 Future<void> sendEmail(
   BuildContext context, {
   required String to,
   String subject = '',
   String body = '',
 }) async {
-  final uri = Uri(
-    scheme: 'mailto',
-    path: to,
-    queryParameters: {
-      if (subject.isNotEmpty) 'subject': subject,
-      if (body.isNotEmpty) 'body': body,
-    },
-  );
-  final ok = await openUri(uri);
-  if (!ok && context.mounted) showSnack(context, 'Не удалось открыть почту');
+  final ok = await openUri(mailtoUri(to, subject: subject, body: body));
+  if (!ok && context.mounted) {
+    showSnack(context, 'Не удалось открыть почту. Напишите нам: $to');
+  }
 }
 
 Future<void> openStoreListing(
@@ -145,7 +160,16 @@ Future<void> exportUserData(BuildContext context, WidgetRef ref) async {
 }
 
 /// Прогрев STT заранее (initialize на iOS может занимать секунды).
-Future<void> warmSpeechToText() => _SttHost.instance.ensureReady();
+/// Только если доступ уже дан: initialize сам запрашивает микрофон, а просить
+/// его можно лишь после нажатия на кнопку микрофона.
+Future<void> warmSpeechToText() async {
+  try {
+    final host = _SttHost.instance;
+    if (await host.speech.hasPermission) await host.ensureReady();
+  } catch (e) {
+    debugPrint('STT: $e');
+  }
+}
 
 class _SttHost {
   _SttHost._();
@@ -154,12 +178,21 @@ class _SttHost {
   final speech = SpeechToText();
   Future<bool>? _ready;
 
-  Future<bool> ensureReady() {
-    _ready ??= speech.initialize(
-      onError: (e) => debugPrint('STT: $e'),
-      onStatus: (s) => debugPrint('STT status: $s'),
-    );
-    return _ready!;
+  Future<bool> ensureReady() => _ready ??= _init();
+
+  Future<bool> _init() async {
+    var ok = false;
+    try {
+      ok = await speech.initialize(
+        onError: (e) => debugPrint('STT: $e'),
+        onStatus: (s) => debugPrint('STT status: $s'),
+      );
+    } catch (e) {
+      debugPrint('STT: $e');
+    }
+    // Отказ не запоминаем: доступ могут дать позже в настройках.
+    if (!ok) _ready = null;
+    return ok;
   }
 }
 
@@ -227,7 +260,10 @@ Future<bool> dictateInto(
   if (!available) {
     if (sheet.mounted) Navigator.pop(sheet);
     if (context.mounted) {
-      showSnack(context, 'Распознавание речи недоступно на этом устройстве');
+      showSnack(
+        context,
+        'Голосовой ввод недоступен. Проверьте доступ к микрофону и распознаванию речи в настройках телефона.',
+      );
     }
     return false;
   }

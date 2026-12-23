@@ -60,7 +60,7 @@ void main() {
       for (final c in crisisContacts(region: region, country: country)) c.phone,
     ];
     expect(phones('ru', 'RU').first, '112');
-    expect(phones('ru', 'RU'), contains('+7 495 989-50-50'));
+    expect(phones('ru', 'RU'), contains('8-800-2000-122'));
     expect(phones('int', 'US'), ['911', '988']);
     expect(phones('int', 'GB'), ['112', '116 123']);
     expect(phones('int', 'DE'), ['112']);
@@ -123,7 +123,7 @@ void main() {
     expect(find.byType(CrisisScreen), findsOneWidget);
     expect(find.text('112'), findsNothing); // локаль теста — США
     expect(find.text('911'), findsOneWidget);
-    expect(find.text('+7 495 989-50-50'), findsOneWidget);
+    expect(find.text('8-800-2000-122'), findsOneWidget);
     expect(find.text('Разрешение на AI и озвучку'), findsNothing);
   });
 }

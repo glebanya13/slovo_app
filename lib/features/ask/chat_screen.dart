@@ -402,6 +402,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                     ? () => _retryFailed(i)
                                     : null,
                                 onCopy: () => copyText(context, m.text),
+                                onReport: () => reportAiAnswer(context, m.text),
                                 onSpeak: () => showListenSheet(
                                   context,
                                   ref,
@@ -509,6 +510,7 @@ class _AiBubble extends StatelessWidget {
     required this.onCopy,
     required this.onSpeak,
     required this.onSave,
+    required this.onReport,
     this.onRetry,
   });
   final _Msg msg;
@@ -517,6 +519,7 @@ class _AiBubble extends StatelessWidget {
   final VoidCallback onCopy;
   final VoidCallback onSpeak;
   final VoidCallback onSave;
+  final VoidCallback onReport;
   final VoidCallback? onRetry;
 
   List<(String, String)> _followUpsFor(String text, List<BibleRef> refs) {
@@ -693,6 +696,11 @@ class _AiBubble extends StatelessWidget {
                     PhosphorIconsRegular.bookmarkSimple,
                     size: 20,
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Пожаловаться на ответ',
+                  onPressed: onReport,
+                  icon: const Icon(PhosphorIconsRegular.flag, size: 20),
                 ),
               ],
             ),

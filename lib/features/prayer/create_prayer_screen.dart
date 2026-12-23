@@ -285,6 +285,13 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
                       context.pop();
                     },
             ),
+            if (!_usedFallback)
+              TextButton(
+                onPressed: _loading
+                    ? null
+                    : () => reportAiAnswer(context, _result!),
+                child: const Text('Пожаловаться на ответ AI'),
+              ),
           ],
         ],
       ),

@@ -6,6 +6,7 @@ import '../app/theme.dart';
 import '../state/app_state.dart';
 import 'app_actions.dart';
 import 'brand.dart';
+import 'l10n.dart';
 
 /// Согласие на передачу данных в Gemini и ElevenLabs.
 bool hasAiConsent(WidgetRef ref) => ref.read(sessionProvider).aiConsent;
@@ -44,51 +45,102 @@ Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref) async {
                 const SizedBox(height: 12),
                 Center(
                   child: Text(
-                    'Разрешение на AI и озвучку',
+                    sheet.tr(
+                      'Разрешение на AI и озвучку',
+                      'Permission for AI and voiceover',
+                    ),
                     style: t.titleLarge,
                     textAlign: TextAlign.center,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Чтобы ответить на вопрос, создать молитву или озвучить текст, приложение передаёт данные сторонним сервисам. Без разрешения эти функции недоступны.',
+                  sheet.tr(
+                    'Чтобы ответить на вопрос, создать молитву или озвучить текст, приложение передаёт данные сторонним сервисам. Без разрешения эти функции недоступны.',
+                    'To answer a question, write a prayer or read text aloud, the app sends data to third-party services. These features are unavailable without your permission.',
+                  ),
                   style: t.bodyMedium?.copyWith(color: c.textMuted),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 18),
                 _InfoList(
-                  title: 'Что отправляется',
+                  title: sheet.tr('Что отправляется', 'What is sent'),
                   style: t.bodyMedium,
-                  items: const [
-                    'Текст вопроса и предыдущие сообщения текущей беседы.',
-                    'Выбранная традиция (сведения о религиозных взглядах), чтобы учесть её в ответе.',
-                    'Для молитвы — повод и описание, которое вы указали.',
-                    'Для объяснения стиха — ссылка и текст стиха.',
-                    'Для озвучки — текст, который вы выбрали.',
-                    'Технические данные запроса: время, версия приложения, IP-адрес.',
+                  items: [
+                    sheet.tr(
+                      'Текст вопроса и предыдущие сообщения текущей беседы.',
+                      'Your question and earlier messages in the current conversation.',
+                    ),
+                    sheet.tr(
+                      'Выбранная традиция (сведения о религиозных взглядах), чтобы учесть её в ответе.',
+                      'Your selected tradition (information about religious beliefs), so the answer can reflect it.',
+                    ),
+                    sheet.tr(
+                      'Для молитвы — повод и описание, которое вы указали.',
+                      'For a prayer: the occasion and the description you entered.',
+                    ),
+                    sheet.tr(
+                      'Для объяснения стиха — ссылка и текст стиха.',
+                      'For a verse explanation: the reference and text of the verse.',
+                    ),
+                    sheet.tr(
+                      'Для озвучки — текст, который вы выбрали.',
+                      'For voiceover: the text you chose.',
+                    ),
+                    sheet.tr(
+                      'Технические данные запроса: время, версия приложения, IP-адрес.',
+                      'Technical request data: time, app version, IP address.',
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
                 _InfoList(
-                  title: 'Кому',
+                  title: sheet.tr('Кому', 'Who receives it'),
                   style: t.bodyMedium,
-                  items: const [
-                    'Google LLC (Gemini API) — генерация ответов, молитв и объяснений.',
-                    'ElevenLabs — озвучка текста.',
-                    'Cloudflare Workers — наш прокси для запросов.',
-                    'Firebase (Google) — вход, синхронизация, push и диагностика.',
+                  items: [
+                    sheet.tr(
+                      'Google LLC (Gemini API) — генерация ответов, молитв и объяснений.',
+                      'Google LLC (Gemini API): generates answers, prayers and explanations.',
+                    ),
+                    sheet.tr(
+                      'ElevenLabs — озвучка текста.',
+                      'ElevenLabs: reads text aloud.',
+                    ),
+                    sheet.tr(
+                      'Cloudflare Workers — наш прокси для запросов.',
+                      'Cloudflare Workers: our request proxy.',
+                    ),
+                    sheet.tr(
+                      'Firebase (Google) — вход, синхронизация, push и диагностика.',
+                      'Firebase (Google): sign-in, sync, push and diagnostics.',
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
                 _InfoList(
-                  title: 'Важно',
+                  title: sheet.tr('Важно', 'Important'),
                   style: t.bodyMedium,
-                  items: const [
-                    'Мы не добавляем имя, email и контакты в AI-запросы, но если вы сами напишете их, они уйдут провайдеру.',
-                    'Не вводите медицинские и другие чувствительные данные, если не хотите их передавать.',
-                    'Google и ElevenLabs обрабатывают запросы по своим условиям; сроки хранения и удаление описаны в политике.',
-                    'Ответы AI могут содержать ошибки.',
-                    'Отозвать разрешение можно в Настройках → Конфиденциальность.',
+                  items: [
+                    sheet.tr(
+                      'Мы не добавляем имя, email и контакты в AI-запросы, но если вы сами напишете их, они уйдут провайдеру.',
+                      'We do not add your name, email or contacts to AI requests, but if you type them yourself, they are sent to the provider.',
+                    ),
+                    sheet.tr(
+                      'Не вводите медицинские и другие чувствительные данные, если не хотите их передавать.',
+                      'Do not enter medical or other sensitive data unless you want to share it.',
+                    ),
+                    sheet.tr(
+                      'Google и ElevenLabs обрабатывают запросы по своим условиям; сроки хранения и удаление описаны в политике.',
+                      'Google and ElevenLabs process requests under their own terms; retention and deletion are described in the policy.',
+                    ),
+                    sheet.tr(
+                      'Ответы AI могут содержать ошибки.',
+                      'AI answers may contain mistakes.',
+                    ),
+                    sheet.tr(
+                      'Отозвать разрешение можно в Настройках → Конфиденциальность.',
+                      'You can withdraw permission in Settings → Privacy.',
+                    ),
                   ],
                 ),
                 const SizedBox(height: 20),
@@ -96,20 +148,22 @@ Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref) async {
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: () => Navigator.pop(sheet, true),
-                    child: const Text('Разрешить'),
+                    child: Text(sheet.tr('Разрешить', 'Allow')),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Center(
                   child: TextButton(
                     onPressed: () => Navigator.pop(sheet, false),
-                    child: const Text('Не сейчас'),
+                    child: Text(sheet.tr('Не сейчас', 'Not now')),
                   ),
                 ),
                 Center(
                   child: TextButton(
                     onPressed: () => openUri(Uri.parse(AppBrand.privacyUrl)),
-                    child: const Text('Политика конфиденциальности'),
+                    child: Text(
+                      sheet.tr('Политика конфиденциальности', 'Privacy Policy'),
+                    ),
                   ),
                 ),
               ],
@@ -127,7 +181,13 @@ Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref) async {
     return true;
   }
   if (context.mounted) {
-    showSnack(context, 'AI и озвучка выключены. Включить можно в настройках.');
+    showSnack(
+      context,
+      context.tr(
+        'AI и озвучка выключены. Включить можно в настройках.',
+        'AI and voiceover are off. You can turn them on in Settings.',
+      ),
+    );
   }
   return false;
 }

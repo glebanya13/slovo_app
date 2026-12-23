@@ -31,9 +31,10 @@ class LocalReminderService {
 
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     const ios = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      // Разрешение просим отдельно и только при включённых напоминаниях.
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
     await _plugin.initialize(
       settings: const InitializationSettings(android: android, iOS: ios),
@@ -42,14 +43,23 @@ class LocalReminderService {
         if (route != null && route.startsWith('/')) onOpenRoute?.call(route);
       },
     );
+    _ready = true;
+  }
+
+  Future<void> _requestPermission() async {
     if (Platform.isAndroid) {
       await _plugin
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
           >()
           ?.requestNotificationsPermission();
+    } else if (Platform.isIOS) {
+      await _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >()
+          ?.requestPermissions(alert: true, badge: true, sound: true);
     }
-    _ready = true;
   }
 
   Future<void> sync(Session session) async {
@@ -57,6 +67,7 @@ class LocalReminderService {
     await _plugin.cancel(id: _morningId);
     await _plugin.cancel(id: _eveningId);
     if (!session.pushEnabled) return;
+    await _requestPermission();
 
     if (session.morningReminder) {
       await _scheduleDaily(

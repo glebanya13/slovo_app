@@ -83,11 +83,6 @@ List<CrisisContact> crisisContacts({required String region, String? country}) {
     },
     if (region == 'ru' || country == 'RU') ...const [
       (
-        ru: 'Психологическая помощь МЧС (Россия), круглосуточно',
-        en: 'EMERCOM psychological help (Russia), 24/7',
-        phone: '+7 495 989-50-50',
-      ),
-      (
         ru: 'Детский телефон доверия (Россия)',
         en: 'Children’s helpline (Russia)',
         phone: '8-800-2000-122',

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,15 +25,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _index = 0;
   static const _steps = 3;
 
-  Future<void> _enterGuest() async {
+  void _enterGuest() {
     final n = ref.read(sessionProvider.notifier);
     n.finishOnboarding(signedIn: false);
-    await rescheduleReminders(
-      session: ref.read(sessionProvider),
-      reminders: ref.read(localReminderProvider),
-      push: ref.read(pushServiceProvider),
+    // Не ждём: разрешение и регистрация push могут занять несколько секунд.
+    unawaited(
+      rescheduleReminders(
+        session: ref.read(sessionProvider),
+        reminders: ref.read(localReminderProvider),
+        push: ref.read(pushServiceProvider),
+      ).catchError((Object e) => debugPrint('Reminders: $e')),
     );
-    if (mounted) context.go('/today');
+    context.go('/today');
   }
 
   void _next() {
@@ -45,10 +50,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  Future<void> _skip() async {
-    // Пропуск = сразу читать Библию без аккаунта (Guideline: core content без обязательной регистрации).
-    await _enterGuest();
-  }
+  // Пропуск = сразу читать Библию без аккаунта (Guideline: core content без обязательной регистрации).
+  void _skip() => _enterGuest();
 
   @override
   void dispose() {
