@@ -6,7 +6,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../app/theme.dart';
 import '../core/ai_gate.dart';
-import '../core/gemini_service.dart' show GeminiException;
+import '../core/narration.dart';
 import '../core/tts_service.dart';
 import '../state/app_state.dart';
 import 'widgets.dart';
@@ -33,6 +33,34 @@ Future<void> showListenSheet(
   );
 }
 
+class _PlayerOutput implements NarrationOutput {
+  _PlayerOutput(this._player);
+  final AudioPlayer _player;
+
+  @override
+  Future<void> start(String path) async {
+    await _player.setAudioSources([AudioSource.file(path)]);
+    // play() завершается только с концом воспроизведения — ждать его нельзя.
+    unawaited(_player.play().catchError((Object _) {}));
+  }
+
+  @override
+  Future<void> add(String path) =>
+      _player.addAudioSource(AudioSource.file(path));
+
+  @override
+  Future<void> resumeAt(int index) => _player.seek(Duration.zero, index: index);
+
+  @override
+  int get index => _player.currentIndex ?? 0;
+
+  @override
+  bool get ended => _player.processingState == ProcessingState.completed;
+
+  @override
+  Stream<void> get changes => _player.playbackEventStream;
+}
+
 class _ListenSheet extends ConsumerStatefulWidget {
   const _ListenSheet({required this.title, required this.text, this.onAskAi});
   final String title;
@@ -45,112 +73,49 @@ class _ListenSheet extends ConsumerStatefulWidget {
 
 class _ListenSheetState extends ConsumerState<_ListenSheet> {
   final _player = AudioPlayer();
-  String? _error;
-  bool _loading = true;
-  bool _bufferingMore = false;
+  late final Narration _narration;
   double _speed = 1;
   int _elapsedSec = 0;
   Timer? _tick;
-  int _gen = 0;
 
   @override
   void initState() {
     super.initState();
-    _load();
-  }
-
-  void _startTick() {
-    _tick?.cancel();
-    _elapsedSec = 0;
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _elapsedSec++);
-    });
-  }
-
-  Future<void> _load() async {
-    final gen = ++_gen;
-    setState(() {
-      _loading = true;
-      _bufferingMore = false;
-      _error = null;
-    });
-    _startTick();
-    await _player.stop();
-    if (!mounted || gen != _gen) return;
-    await _player.setAudioSources(const []);
-    if (!mounted || gen != _gen) return;
-
     final voice =
         TtsVoice.values.asNameMap()[ref.read(sessionProvider).voice] ??
         TtsVoice.primary;
-    final chunks = TtsService.chunkText(widget.text);
-    if (chunks.isEmpty) {
-      _tick?.cancel();
-      if (mounted) setState(() => _error = 'Нечего озвучивать');
-      return;
-    }
-
     final tts = ref.read(ttsServiceProvider);
-    try {
-      // Первый кусок — сразу в плеер, остальные догружаем в фоне.
-      final first = await tts.synthesize(chunks.first, voice);
-      if (!mounted || gen != _gen) return;
+    _narration = Narration(
+      chunks: TtsService.chunkText(widget.text),
+      load: (chunk) async => (await tts.synthesize(chunk, voice)).path,
+      output: _PlayerOutput(_player),
+    )..addListener(_onNarration);
+    if (_narration.chunks.isNotEmpty) _load();
+  }
 
-      await _player.setAudioSources([AudioSource.file(first.path)]);
-      if (!mounted || gen != _gen) return;
-      _tick?.cancel();
-      setState(() {
-        _loading = false;
-        _bufferingMore = chunks.length > 1;
+  void _onNarration() {
+    if (_narration.started || _narration.error != null) _tick?.cancel();
+    if (mounted) setState(() {});
+  }
+
+  void _load() {
+    _tick?.cancel();
+    _elapsedSec = 0;
+    if (!_narration.started) {
+      _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() => _elapsedSec++);
       });
-      await _player.setSpeed(_speed);
-      if (!mounted || gen != _gen) return;
-      await _player.play();
-
-      for (var i = 1; i < chunks.length; i++) {
-        if (!mounted || gen != _gen) return;
-        final file = await tts.synthesize(chunks[i], voice);
-        if (!mounted || gen != _gen) return;
-        await _player.addAudioSource(AudioSource.file(file.path));
-      }
-      if (mounted && gen == _gen) setState(() => _bufferingMore = false);
-    } on GeminiException catch (e) {
-      _tick?.cancel();
-      if (mounted && gen == _gen) {
-        if (!_loading) {
-          setState(() => _bufferingMore = false);
-        } else {
-          await _player.stop();
-          if (!mounted || gen != _gen) return;
-          setState(() {
-            _error = e.message;
-            _loading = false;
-            _bufferingMore = false;
-          });
-        }
-      }
-    } catch (_) {
-      _tick?.cancel();
-      if (mounted && gen == _gen) {
-        if (!_loading) {
-          setState(() => _bufferingMore = false);
-        } else {
-          await _player.stop();
-          if (!mounted || gen != _gen) return;
-          setState(() {
-            _error = 'Не удалось воспроизвести аудио. Попробуйте ещё раз.';
-            _loading = false;
-            _bufferingMore = false;
-          });
-        }
-      }
     }
+    // Первое уведомление приходит сразу, а setState в initState запрещён.
+    scheduleMicrotask(() {
+      if (mounted) unawaited(_narration.fill());
+    });
   }
 
   @override
   void dispose() {
-    _gen++;
     _tick?.cancel();
+    _narration.dispose();
     _player.dispose();
     super.dispose();
   }
@@ -188,6 +153,11 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
     final c = context.colors;
     final t = context.text;
     final long = widget.text.trim().length > 800;
+    final error = _narration.chunks.isEmpty
+        ? 'Нечего озвучивать'
+        : _narration.error;
+    final started = _narration.started;
+    final hasMore = _narration.hasMore;
     return SafeArea(
       child: SizedBox(
         width: double.infinity,
@@ -211,18 +181,19 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
-              if (_error != null) ...[
+              if (error != null && !started) ...[
                 Text(
-                  _error!,
+                  error,
                   textAlign: TextAlign.center,
                   style: t.bodyMedium?.copyWith(color: c.textMuted),
                 ),
                 const SizedBox(height: 12),
-                TextButton(
-                  onPressed: _load,
-                  child: const Text('Попробовать ещё раз'),
-                ),
-              ] else if (_loading) ...[
+                if (_narration.chunks.isNotEmpty)
+                  TextButton(
+                    onPressed: _load,
+                    child: const Text('Попробовать ещё раз'),
+                  ),
+              ] else if (!started) ...[
                 Center(child: CircularProgressIndicator(color: c.gold)),
                 const SizedBox(height: 14),
                 Text(
@@ -276,9 +247,7 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
                               style: t.bodySmall?.copyWith(color: c.textMuted),
                             ),
                             Text(
-                              _bufferingMore
-                                  ? '${_fmt(total)} · ещё…'
-                                  : _fmt(total),
+                              hasMore ? '${_fmt(total)} · ещё…' : _fmt(total),
                               style: t.bodySmall?.copyWith(color: c.textMuted),
                             ),
                           ],
@@ -301,11 +270,19 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
                       stream: _player.playerStateStream,
                       builder: (context, snap) {
                         final state = snap.data;
+                        // Конец очереди, пока не всё загружено, — это ожидание
+                        // следующего фрагмента, а не конец текста.
                         final done =
-                            state?.processingState == ProcessingState.completed;
+                            state?.processingState ==
+                                ProcessingState.completed &&
+                            (!hasMore || error != null);
                         final playing = (state?.playing ?? false) && !done;
                         return GestureDetector(
                           onTap: () async {
+                            if (done && hasMore) {
+                              _load(); // продолжит с непрочитанного места
+                              return;
+                            }
                             if (done) {
                               await _player.seek(Duration.zero, index: 0);
                             }
@@ -346,6 +323,18 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
                     ),
                   ],
                 ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Продолжение не загрузилось. $error',
+                    textAlign: TextAlign.center,
+                    style: t.bodySmall?.copyWith(color: c.textMuted),
+                  ),
+                  TextButton(
+                    onPressed: _load,
+                    child: const Text('Загрузить продолжение'),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Wrap(
                   alignment: WrapAlignment.center,

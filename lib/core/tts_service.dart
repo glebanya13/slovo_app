@@ -32,15 +32,26 @@ enum TtsVoice {
 
 /// Озвучка через облачный TTS. Готовое аудио кэшируется на устройстве.
 class TtsService {
-  TtsService({http.Client? client}) : _client = client ?? http.Client();
+  TtsService({
+    http.Client? client,
+    Future<Directory> Function()? cacheDir,
+    Future<String> Function()? idToken,
+  }) : _client = client ?? http.Client(),
+       _cacheDir = cacheDir ?? getApplicationCacheDirectory,
+       _idToken = idToken ?? firebaseIdToken;
   final http.Client _client;
+  final Future<Directory> Function() _cacheDir;
+  final Future<String> Function() _idToken;
   final _inflight = <String, Future<File>>{};
 
   /// Лимит на один запрос; длинные тексты режем на куски снаружи.
   static const maxChars = 2200;
 
-  /// Цель размера куска: маленький первый кусок → быстрый старт плеера.
+  /// Первый кусок маленький, чтобы плеер стартовал быстро.
   static const chunkTarget = 380;
+
+  /// Следующие крупнее: меньше стыков и запросов к прокси.
+  static const nextChunkTarget = 1000;
 
   /// Максимальный размер кэша озвучки на диске (50 МБ).
   static const _maxCacheBytes = 50 * 1024 * 1024;
@@ -78,7 +89,8 @@ class TtsService {
       }
       if (buf.isEmpty) {
         buf.write(s);
-      } else if (buf.length + 1 + s.length <= chunkTarget) {
+      } else if (buf.length + 1 + s.length <=
+          (parts.isEmpty ? chunkTarget : nextChunkTarget)) {
         buf.write(' $s');
       } else {
         flush();
@@ -99,13 +111,20 @@ class TtsService {
         : clean;
 
     final voiceId = voice.apiName.isNotEmpty ? voice.apiName : _voiceId;
-    final dir = Directory('${(await getApplicationCacheDirectory()).path}/tts');
+    final dir = Directory('${(await _cacheDir()).path}/tts');
     await dir.create(recursive: true);
+    // v2: прежние версии могли сохранить недокачанный файл как готовый.
     final name = sha1
-        .convert(utf8.encode('eleven|$voiceId|$_model|22050|flash|$input'))
+        .convert(utf8.encode('v2|eleven|$voiceId|$_model|22050|flash|$input'))
         .toString();
     final file = File('${dir.path}/$name.mp3');
-    if (await file.exists() && await file.length() > 0) return file;
+    if (await file.exists()) {
+      // Свежая дата защищает от очистки кэша файл, который сейчас слушают.
+      try {
+        await file.setLastModified(DateTime.now());
+      } catch (_) {}
+      return file;
+    }
 
     final existing = _inflight[name];
     if (existing != null) return existing;
@@ -126,7 +145,7 @@ class TtsService {
 
     final http.Request req;
     if (hasApiProxy) {
-      final token = await firebaseIdToken();
+      final token = await _idToken();
       req = http.Request('POST', proxyEndpoint('tts'))
         ..headers.addAll({
           'Content-Type': 'application/json',
@@ -182,27 +201,26 @@ class TtsService {
       });
     }
 
-    final sink = file.openWrite();
+    // Под настоящим именем файл появляется, только когда скачан целиком.
+    final part = File('${file.path}.part');
     try {
-      await streamed.stream.forEach(sink.add);
-      await sink.flush();
-      await sink.close();
+      final sink = part.openWrite();
+      try {
+        await sink.addStream(
+          streamed.stream.timeout(const Duration(seconds: 30)),
+        );
+      } finally {
+        await sink.close();
+      }
+      if (await part.length() == 0) throw const FormatException('empty audio');
+      await part.rename(file.path);
     } catch (_) {
       try {
-        await sink.close();
+        await part.delete();
       } catch (_) {}
-      if (await file.exists()) {
-        try {
-          await file.delete();
-        } catch (_) {}
-      }
       throw GeminiException(
         'Не удалось создать аудио. Проверьте интернет и попробуйте ещё раз.',
       );
-    }
-
-    if (await file.length() == 0) {
-      throw GeminiException('Не удалось создать аудио. Попробуйте ещё раз.');
     }
     unawaited(_pruneCache(file.parent));
     return file;
