@@ -22,9 +22,9 @@ class LocalReminderService {
 
   Future<void> init() async {
     if (_ready) return;
-    tzdata.initializeTimeZones();
     try {
-      tz.setLocalLocation(tz.getLocation('Europe/Moscow'));
+      tzdata.initializeTimeZones();
+      tz.setLocalLocation(_resolveLocalLocation());
     } catch (_) {
       tz.setLocalLocation(tz.UTC);
     }
@@ -43,7 +43,11 @@ class LocalReminderService {
       },
     );
     if (Platform.isAndroid) {
-      await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+      await _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.requestNotificationsPermission();
     }
     _ready = true;
   }
@@ -59,8 +63,10 @@ class LocalReminderService {
         id: _morningId,
         hour: session.morningHour,
         minute: session.morningMinute,
-        title: 'Доброе утро',
-        body: 'Начните день с молитвы и короткого чтения Писания',
+        title: session.hideNotificationBody ? 'Слово' : 'Доброе утро',
+        body: session.hideNotificationBody
+            ? 'У вас есть напоминание'
+            : 'Начните день с молитвы и короткого чтения Писания',
         payload: '/pray/our_father',
       );
     }
@@ -69,11 +75,23 @@ class LocalReminderService {
         id: _eveningId,
         hour: session.eveningHour,
         minute: session.eveningMinute,
-        title: 'Вечерний покой',
-        body: 'Завершите день благодарностью и короткой молитвой',
+        title: session.hideNotificationBody ? 'Слово' : 'Вечерний покой',
+        body: session.hideNotificationBody
+            ? 'У вас есть напоминание'
+            : 'Завершите день благодарностью и короткой молитвой',
         payload: '/reflection',
       );
     }
+  }
+
+  /// Подбирает часовой пояс по текущему смещению устройства без доп. нативных плагинов.
+  static tz.Location _resolveLocalLocation() {
+    final offset = DateTime.now().timeZoneOffset;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    for (final loc in tz.timeZoneDatabase.locations.values) {
+      if (loc.timeZone(nowMs).offset == offset) return loc;
+    }
+    return tz.UTC;
   }
 
   Future<void> _scheduleDaily({
@@ -85,7 +103,14 @@ class LocalReminderService {
     required String payload,
   }) async {
     final now = tz.TZDateTime.now(tz.local);
-    var when = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
+    var when = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
     if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
 
     const android = AndroidNotificationDetails(
@@ -101,12 +126,17 @@ class LocalReminderService {
       title: title,
       body: body,
       scheduledDate: when,
-      notificationDetails: const NotificationDetails(android: android, iOS: ios),
+      notificationDetails: const NotificationDetails(
+        android: android,
+        iOS: ios,
+      ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.time,
       payload: payload,
     );
-    debugPrint('Reminder #$id scheduled at $hour:${minute.toString().padLeft(2, '0')}');
+    debugPrint(
+      'Reminder #$id scheduled at $hour:${minute.toString().padLeft(2, '0')}',
+    );
   }
 
   Future<void> cancelAll() async {
@@ -116,7 +146,9 @@ class LocalReminderService {
   }
 }
 
-final localReminderProvider = Provider<LocalReminderService>((ref) => LocalReminderService());
+final localReminderProvider = Provider<LocalReminderService>(
+  (ref) => LocalReminderService(),
+);
 
 Future<void> rescheduleReminders({
   required Session session,

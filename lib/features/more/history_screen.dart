@@ -31,10 +31,30 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
     final milestones = [
       (PhosphorIconsRegular.flag, Pastel.honey, 'Первые шаги', true),
-      (PhosphorIconsRegular.bookOpen, Pastel.sky, 'Чтение Писания', marks.isNotEmpty),
-      (PhosphorIconsRegular.notePencil, Pastel.lavender, 'Первая запись', journal.isNotEmpty),
-      (PhosphorIconsRegular.flame, Pastel.peach, 'Своя молитва', prayers.isNotEmpty),
-      (PhosphorIconsRegular.check, Pastel.mint, 'Вечерний разбор', journal.any((e) => e.text.contains('благодарен'))),
+      (
+        PhosphorIconsRegular.bookOpen,
+        Pastel.sky,
+        'Чтение Писания',
+        marks.isNotEmpty,
+      ),
+      (
+        PhosphorIconsRegular.notePencil,
+        Pastel.lavender,
+        'Первая запись',
+        journal.isNotEmpty,
+      ),
+      (
+        PhosphorIconsRegular.flame,
+        Pastel.peach,
+        'Своя молитва',
+        prayers.isNotEmpty,
+      ),
+      (
+        PhosphorIconsRegular.check,
+        Pastel.mint,
+        'Вечерний разбор',
+        journal.any((e) => e.text.contains('благодарен')),
+      ),
       (PhosphorIconsRegular.heart, Pastel.rose, 'Молитва за близких', true),
     ].where((m) => m.$4).toList();
 
@@ -43,7 +63,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
         children: [
-          SegmentedTabs(labels: const ['Вехи', 'Прочитано'], index: _tab, onChanged: (i) => setState(() => _tab = i)),
+          SegmentedTabs(
+            labels: const ['Вехи', 'Прочитано'],
+            index: _tab,
+            onChanged: (i) => setState(() => _tab = i),
+          ),
           const SizedBox(height: 16),
           if (_tab == 0) ...[
             AppCard(
@@ -57,20 +81,45 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     height: 86,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: LinearGradient(colors: c.goldGradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
-                      border: Border.all(color: const Color(0xFFF6DDA8), width: 5),
-                      boxShadow: [BoxShadow(color: c.gold.withValues(alpha: 0.4), blurRadius: 14, offset: const Offset(0, 6))],
+                      gradient: LinearGradient(
+                        colors: c.goldGradient,
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      border: Border.all(
+                        color: const Color(0xFFF6DDA8),
+                        width: 5,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: c.gold.withValues(alpha: 0.4),
+                          blurRadius: 14,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
-                    child: const Icon(PhosphorIconsRegular.sun, color: Colors.white, size: 38),
+                    child: Icon(
+                      PhosphorIconsRegular.sun,
+                      color: c.onGold,
+                      size: 38,
+                    ),
                   ),
                   const SizedBox(width: 20),
                   Flexible(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('с ${joined.day} ${monthGen[joined.month - 1]}', style: t.displaySmall?.copyWith(fontSize: 30)),
+                        Text(
+                          'с ${joined.day} ${monthGen[joined.month - 1]}',
+                          style: t.displaySmall?.copyWith(fontSize: 30),
+                        ),
                         const SizedBox(height: 2),
-                        Text('вы идёте этим путём', style: t.bodyMedium?.copyWith(color: c.text.withValues(alpha: 0.7))),
+                        Text(
+                          'вы идёте этим путём',
+                          style: t.bodyMedium?.copyWith(
+                            color: c.text.withValues(alpha: 0.7),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -113,16 +162,26 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   Text('Главы с отметками', style: t.titleMedium),
                   const SizedBox(height: 12),
                   if (marks.isEmpty)
-                    Text('Пока пусто — отмечайте главы сердечком или закладкой.', style: t.bodyMedium?.copyWith(color: c.textMuted))
+                    Text(
+                      'Пока пусто — отмечайте главы сердечком или закладкой.',
+                      style: t.bodyMedium?.copyWith(color: c.textMuted),
+                    )
                   else
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
                         for (final k in marks.keys)
-                          if (k.split(':').length == 2 && int.tryParse(k.split(':')[1]) != null)
+                          if (k.split(':').length == 2 &&
+                              int.tryParse(k.split(':')[1]) != null)
                             Chip(
-                              label: Text(chapterTitle(bookById(k.split(':')[0]), int.parse(k.split(':')[1]), s.tradition)),
+                              label: Text(
+                                chapterTitle(
+                                  bookById(k.split(':')[0]),
+                                  int.parse(k.split(':')[1]),
+                                  s.tradition,
+                                ),
+                              ),
                               backgroundColor: c.surfaceWarm,
                               side: BorderSide.none,
                             ),
@@ -133,7 +192,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ),
           ],
           const SizedBox(height: 24),
-          const QuoteCard(text: 'Верный в малом и во многом верен', reference: 'Луки 16:10'),
+          const QuoteCard(
+            text: 'Верный в малом и во многом верен',
+            reference: 'Луки 16:10',
+          ),
           const SizedBox(height: 14),
           Text(
             'Здесь нет очков и рейтингов: духовная жизнь не измеряется цифрами.',

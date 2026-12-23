@@ -33,23 +33,56 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
     final q = _query.trim().toLowerCase();
     final filtered = q.isEmpty
         ? allPrayers
-        : allPrayers.where((p) => p.title.toLowerCase().contains(q) || (p.note?.toLowerCase().contains(q) ?? false) || p.text.toLowerCase().contains(q)).toList();
-    final favoritePrayers = allPrayers.where((p) => favs.contains(p.id)).toList();
+        : allPrayers
+              .where(
+                (p) =>
+                    p.title.toLowerCase().contains(q) ||
+                    (p.note?.toLowerCase().contains(q) ?? false) ||
+                    p.text.toLowerCase().contains(q),
+              )
+              .toList();
+    final favoritePrayers = allPrayers
+        .where((p) => favs.contains(p.id))
+        .toList();
     final mineFiltered = q.isEmpty
         ? mine
-        : mine.where((p) => p.title.toLowerCase().contains(q) || p.text.toLowerCase().contains(q)).toList();
+        : mine
+              .where(
+                (p) =>
+                    p.title.toLowerCase().contains(q) ||
+                    p.text.toLowerCase().contains(q),
+              )
+              .toList();
 
     return Scaffold(
-      appBar: appHeader(context, 'Молитва', actions: [
-        IconButton(tooltip: 'Озвучить любой текст', onPressed: () => _speakAnyText(context), icon: const Icon(PhosphorIconsRegular.speakerHigh)),
-      ]),
+      appBar: appHeader(
+        context,
+        'Молитва',
+        actions: [
+          IconButton(
+            tooltip: 'Озвучить любой текст',
+            onPressed: () => _speakAnyText(context),
+            icon: const Icon(PhosphorIconsRegular.speakerHigh),
+          ),
+        ],
+      ),
       body: ListView(
-        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
         children: [
-          SegmentedTabs(labels: const ['Молитвослов', 'Избранное', 'Мои'], index: _tab, onChanged: (i) => setState(() => _tab = i)),
+          SegmentedTabs(
+            labels: const ['Молитвослов', 'Избранное', 'Мои'],
+            index: _tab,
+            onChanged: (i) => setState(() => _tab = i),
+          ),
           const SizedBox(height: 12),
-          SearchField(hint: 'Поиск молитв...', onChanged: (v) => setState(() => _query = v), onSubmitted: (v) => setState(() => _query = v)),
+          SearchField(
+            hint: 'Поиск молитв...',
+            onChanged: (v) => setState(() => _query = v),
+            onSubmitted: (v) => setState(() => _query = v),
+          ),
           const SizedBox(height: 16),
           AppCard(
             elevated: true,
@@ -58,15 +91,28 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
             padding: const EdgeInsets.fromLTRB(20, 16, 14, 16),
             child: Row(
               children: [
-                Expanded(child: Text('Написать молитву', style: t.titleMedium?.copyWith(fontSize: 16.5))),
+                Expanded(
+                  child: Text(
+                    'Написать молитву',
+                    style: t.titleMedium?.copyWith(fontSize: 16.5),
+                  ),
+                ),
                 Container(
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(colors: c.goldGradient, begin: Alignment.topCenter, end: Alignment.bottomCenter),
+                    gradient: LinearGradient(
+                      colors: c.goldGradient,
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
                   ),
-                  child: Icon(PhosphorIconsRegular.plus, color: c.onGold, size: 26),
+                  child: Icon(
+                    PhosphorIconsRegular.plus,
+                    color: c.onGold,
+                    size: 26,
+                  ),
                 ),
               ],
             ),
@@ -77,23 +123,40 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
               if (filtered.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text('Ничего не найдено', textAlign: TextAlign.center, style: t.bodyLarge?.copyWith(color: c.textMuted)),
+                  child: Text(
+                    'Ничего не найдено',
+                    textAlign: TextAlign.center,
+                    style: t.bodyLarge?.copyWith(color: c.textMuted),
+                  ),
                 )
               else
                 FlatSection(
                   children: [
-                    for (final p in filtered) _prayerRow(context, p, favs.contains(p.id)),
+                    for (final p in filtered)
+                      _prayerRow(context, p, favs.contains(p.id)),
                   ],
                 ),
             ] else ...[
-              SectionHeader(tradition == Tradition.catholic ? 'Молитвенник' : 'Молитвослов'),
+              SectionHeader(
+                tradition == Tradition.catholic ? 'Молитвенник' : 'Молитвослов',
+              ),
               FlatSection(
                 children: [
                   for (final (i, s) in book.indexed)
                     ListRowCard(
                       leading: PastelIcon(
-                        const [PhosphorIconsRegular.cloudSun, PhosphorIconsRegular.moon, PhosphorIconsRegular.flame, PhosphorIconsRegular.lightning][i % 4],
-                        const [Pastel.honey, Pastel.lavender, Pastel.peach, Pastel.mint][i % 4],
+                        const [
+                          PhosphorIconsRegular.cloudSun,
+                          PhosphorIconsRegular.moon,
+                          PhosphorIconsRegular.flame,
+                          PhosphorIconsRegular.lightning,
+                        ][i % 4],
+                        const [
+                          Pastel.honey,
+                          Pastel.lavender,
+                          Pastel.peach,
+                          Pastel.mint,
+                        ][i % 4],
                         size: 44,
                         square: true,
                       ),
@@ -102,7 +165,12 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                       onTap: () => _openSection(context, s),
                     ),
                   ListRowCard(
-                    leading: const PastelIcon(PhosphorIconsRegular.users, Pastel.rose, size: 44, square: true),
+                    leading: const PastelIcon(
+                      PhosphorIconsRegular.users,
+                      Pastel.rose,
+                      size: 44,
+                      square: true,
+                    ),
                     title: 'Молитва за близких',
                     subtitle: 'Молитва Господня',
                     onTap: () => context.push('/pray/our_father'),
@@ -115,12 +183,18 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
             if (favoritePrayers.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('Добавляйте молитвы в избранное сердечком на экране чтения', textAlign: TextAlign.center, style: t.bodyLarge?.copyWith(color: c.textMuted)),
+                child: Text(
+                  'Добавляйте молитвы в избранное сердечком на экране чтения',
+                  textAlign: TextAlign.center,
+                  style: t.bodyLarge?.copyWith(color: c.textMuted),
+                ),
               )
             else
               FlatSection(
                 children: [
-                  for (final p in favoritePrayers.where((p) => q.isEmpty || p.title.toLowerCase().contains(q)))
+                  for (final p in favoritePrayers.where(
+                    (p) => q.isEmpty || p.title.toLowerCase().contains(q),
+                  ))
                     _prayerRow(context, p, true),
                 ],
               ),
@@ -129,33 +203,64 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
             if (mineFiltered.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('Сохранённые молитвы появятся здесь', textAlign: TextAlign.center, style: t.bodyLarge?.copyWith(color: c.textMuted)),
+                child: Text(
+                  'Сохранённые молитвы появятся здесь',
+                  textAlign: TextAlign.center,
+                  style: t.bodyLarge?.copyWith(color: c.textMuted),
+                ),
               )
             else
               for (final p in mineFiltered) ...[
                 AppCard(
-                  onTap: () => showListenSheet(context, ref, title: p.title, text: p.text),
+                  onTap: () => showListenSheet(
+                    context,
+                    ref,
+                    title: p.title,
+                    text: p.text,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [
-                        Expanded(child: Text(p.title, style: t.titleMedium)),
-                        if (p.aiGenerated) const AiBadge(label: 'составлено с AI'),
-                        IconButton(
-                          tooltip: 'Слушать',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => showListenSheet(context, ref, title: p.title, text: p.text),
-                          icon: Icon(PhosphorIconsRegular.speakerHigh, color: c.goldStrong, size: 20),
-                        ),
-                        IconButton(
-                          tooltip: 'Удалить',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => ref.read(myPrayersProvider.notifier).remove(p),
-                          icon: Icon(PhosphorIconsRegular.trash, color: c.textMuted, size: 20),
-                        ),
-                      ]),
+                      Row(
+                        children: [
+                          Expanded(child: Text(p.title, style: t.titleMedium)),
+                          if (p.aiGenerated)
+                            const AiBadge(label: 'составлено с AI'),
+                          IconButton(
+                            tooltip: 'Слушать',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => showListenSheet(
+                              context,
+                              ref,
+                              title: p.title,
+                              text: p.text,
+                            ),
+                            icon: Icon(
+                              PhosphorIconsRegular.speakerHigh,
+                              color: c.goldStrong,
+                              size: 20,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Удалить',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () =>
+                                ref.read(myPrayersProvider.notifier).remove(p),
+                            icon: Icon(
+                              PhosphorIconsRegular.trash,
+                              color: c.textMuted,
+                              size: 20,
+                            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 4),
-                      Text(p.text, style: t.bodyMedium, maxLines: 4, overflow: TextOverflow.ellipsis),
+                      Text(
+                        p.text,
+                        style: t.bodyMedium,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ),
                 ),
@@ -163,7 +268,11 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
               ],
           ],
           const SectionHeader('Сегодня с тобой в молитве'),
-          const QuoteCard(text: 'Просите, и дано будет вам; ищите, и найдёте; стучите, и отворят вам', reference: 'Матфея 7:7'),
+          const QuoteCard(
+            text:
+                'Просите, и дано будет вам; ищите, и найдёте; стучите, и отворят вам',
+            reference: 'Матфея 7:7',
+          ),
         ],
       ),
     );
@@ -177,8 +286,13 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
       onTap: () => context.push('/pray/${p.id}'),
       trailing: IconButton(
         tooltip: fav ? 'Убрать из избранного' : 'В избранное',
-        onPressed: () => ref.read(favoritePrayersProvider.notifier).toggle(p.id),
-        icon: Icon(fav ? PhosphorIconsFill.heart : PhosphorIconsRegular.heart, color: fav ? c.danger : c.textMuted, size: 22),
+        onPressed: () =>
+            ref.read(favoritePrayersProvider.notifier).toggle(p.id),
+        icon: Icon(
+          fav ? PhosphorIconsFill.heart : PhosphorIconsRegular.heart,
+          color: fav ? c.danger : c.textMuted,
+          size: 22,
+        ),
       ),
     );
   }
@@ -194,11 +308,19 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
           autofocus: true,
           minLines: 4,
           maxLines: 10,
-          decoration: const InputDecoration(hintText: 'Вставьте молитву, псалом или свой текст'),
+          decoration: const InputDecoration(
+            hintText: 'Вставьте молитву, псалом или свой текст',
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Отмена')),
-          TextButton(onPressed: () => Navigator.pop(d, ctrl.text), child: const Text('Создать аудио')),
+          TextButton(
+            onPressed: () => Navigator.pop(d),
+            child: const Text('Отмена'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(d, ctrl.text),
+            child: const Text('Создать аудио'),
+          ),
         ],
       ),
     );
@@ -211,18 +333,22 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
   void _openSection(BuildContext context, PrayerSection s) {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (sheet) => Consumer(
         builder: (sheetContext, sheetRef, _) {
           final favs = sheetRef.watch(favoritePrayersProvider);
           return SafeArea(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(s.title, style: sheetContext.text.titleLarge)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(s.title, style: sheetContext.text.titleLarge),
+                  ),
                   const SizedBox(height: 8),
                   for (final p in s.prayers)
                     ListRowCard(
@@ -233,10 +359,16 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                         context.push('/pray/${p.id}');
                       },
                       trailing: IconButton(
-                        onPressed: () => sheetRef.read(favoritePrayersProvider.notifier).toggle(p.id),
+                        onPressed: () => sheetRef
+                            .read(favoritePrayersProvider.notifier)
+                            .toggle(p.id),
                         icon: Icon(
-                          favs.contains(p.id) ? PhosphorIconsFill.heart : PhosphorIconsRegular.heart,
-                          color: favs.contains(p.id) ? sheetContext.colors.danger : sheetContext.colors.textMuted,
+                          favs.contains(p.id)
+                              ? PhosphorIconsFill.heart
+                              : PhosphorIconsRegular.heart,
+                          color: favs.contains(p.id)
+                              ? sheetContext.colors.danger
+                              : sheetContext.colors.textMuted,
                           size: 22,
                         ),
                       ),

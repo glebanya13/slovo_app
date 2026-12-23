@@ -128,19 +128,40 @@ class AppTheme {
     final serif = GoogleFonts.cormorantGaramondTextTheme();
     final text = body
         .copyWith(
-          displaySmall: serif.displaySmall?.copyWith(fontSize: 36, fontWeight: FontWeight.w600, height: 1.12),
-          headlineMedium: serif.headlineMedium?.copyWith(fontSize: 30, fontWeight: FontWeight.w600, height: 1.2),
-          headlineSmall: serif.headlineSmall?.copyWith(fontSize: 24, fontWeight: FontWeight.w700),
-          titleLarge: serif.titleLarge?.copyWith(fontSize: 20, fontWeight: FontWeight.w700),
-          titleMedium: body.titleMedium?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w600),
+          displaySmall: serif.displaySmall?.copyWith(
+            fontSize: 36,
+            fontWeight: FontWeight.w600,
+            height: 1.12,
+          ),
+          headlineMedium: serif.headlineMedium?.copyWith(
+            fontSize: 30,
+            fontWeight: FontWeight.w600,
+            height: 1.2,
+          ),
+          headlineSmall: serif.headlineSmall?.copyWith(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+          ),
+          titleLarge: serif.titleLarge?.copyWith(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+          titleMedium: body.titleMedium?.copyWith(
+            fontSize: 15.5,
+            fontWeight: FontWeight.w600,
+          ),
           bodyLarge: body.bodyLarge?.copyWith(fontSize: 16, height: 1.45),
           bodyMedium: body.bodyMedium?.copyWith(fontSize: 14.5, height: 1.4),
           bodySmall: body.bodySmall?.copyWith(fontSize: 12.5, height: 1.35),
-          labelLarge: body.labelLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
+          labelLarge: body.labelLarge?.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
         )
         .apply(bodyColor: c.text, displayColor: c.text);
 
-    OutlineInputBorder border(Color color, [double w = 1]) => OutlineInputBorder(
+    OutlineInputBorder border(Color color, [double w = 1]) =>
+        OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
           borderSide: BorderSide(color: color, width: w),
         );
@@ -175,31 +196,47 @@ class AppTheme {
         backgroundColor: c.surface,
         constraints: const BoxConstraints(maxWidth: double.infinity),
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.sheet),
+          ),
         ),
         showDragHandle: true,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: c.surface,
-        hintStyle: text.bodyLarge?.copyWith(color: c.textMuted.withValues(alpha: 0.8)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        hintStyle: text.bodyLarge?.copyWith(
+          color: c.textMuted.withValues(alpha: 0.8),
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 16,
+        ),
         border: border(Colors.transparent),
         enabledBorder: border(c.border),
         focusedBorder: border(c.gold, 1.4),
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.onGold : null),
-        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.gold : null),
+        thumbColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? c.onGold : null,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? c.gold : null,
+        ),
       ),
       checkboxTheme: CheckboxThemeData(
-        fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.gold : null),
+        fillColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? c.gold : null,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: c.text,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
+        contentTextStyle: TextStyle(color: c.surface, fontSize: 14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+        ),
       ),
     );
   }

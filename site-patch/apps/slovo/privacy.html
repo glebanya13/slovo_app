@@ -43,7 +43,7 @@
   <main class="wrap">
     <a class="back" href="https://davinchi.dev/">← DaVinchi Dev</a>
     <h1>Privacy Policy — Слово (Slovo)</h1>
-    <p class="meta">Last updated: October 28, 2026 · Effective: October 19, 2026 · Publisher: DaVinchi Dev (DAVINCHI DEV INC., New York, USA) · Contact: <a href="mailto:info@davinchi.dev">info@davinchi.dev</a></p>
+    <p class="meta">Last updated: December 23, 2026 · Effective: October 19, 2026 · Publisher: DaVinchi Dev (DAVINCHI DEV INC., New York, USA) · Contact: <a href="mailto:info@davinchi.dev">info@davinchi.dev</a></p>
     <nav class="lang-nav" aria-label="Language">
       <a href="#en">English</a>
       <a href="#ru" lang="ru">Русский</a>
@@ -72,7 +72,7 @@
 
       <h3>2.2 Religious preferences and settings</h3>
       <ul>
-        <li><strong>Tradition:</strong> Orthodox, Catholic, exploring Christianity, or undecided. This is information about your religious or philosophical beliefs. We store it only if you give separate consent for sensitive data.</li>
+        <li><strong>Tradition:</strong> Orthodox, Catholic, exploring Christianity, or undecided. This is information about your religious or philosophical beliefs. Your choice is stored on your device to adapt the app. We store it in your account and use it for topic notifications only if you give separate consent (“Store my tradition”).</li>
         <li><strong>Other settings:</strong> region, language, theme, reminder times, notification preferences, selected voice, and app-lock settings.</li>
       </ul>
 
@@ -90,7 +90,7 @@
       <h3>2.5 Technical, notification and diagnostic data</h3>
       <ul>
         <li><strong>Device and app data:</strong> device type, operating system, app version, language, and general technical information.</li>
-        <li><strong>Push data:</strong> Firebase Cloud Messaging (FCM) token, platform, and topic subscriptions (for example, region and tradition) if notifications are enabled.</li>
+        <li><strong>Push data:</strong> Firebase Cloud Messaging (FCM) token, platform, and topic subscriptions (region; tradition only with your separate consent) if notifications are enabled.</li>
         <li><strong>Diagnostics:</strong> crash logs, stack traces, performance data, error messages and related diagnostic information collected by Firebase Crashlytics.</li>
         <li><strong>Network data:</strong> IP address, request time, and request metadata processed by our hosting and proxy providers when the app communicates with our servers.</li>
       </ul>
@@ -110,7 +110,7 @@
       <ul>
         <li>To provide the app's core features: Bible reading, prayers, AI answers, prayer generation, verse explanations and text-to-speech.</li>
         <li>To authenticate you and, if you sign in, sync your data across devices.</li>
-        <li>To personalize content according to the tradition you choose, only with your separate consent for sensitive data.</li>
+        <li>To personalize content according to the tradition you choose: on your device; storage in your account and topic notifications only with your separate consent.</li>
         <li>To send morning and evening reminders and other notifications, only if you enable them.</li>
         <li>To keep the app secure, prevent abuse, debug errors and diagnose crashes.</li>
         <li>To comply with applicable law and respond to lawful requests.</li>
@@ -122,7 +122,7 @@
       <ul>
         <li>the text of your question;</li>
         <li>the current conversation, including your previous messages and the assistant's previous answers;</li>
-        <li>the tradition you selected, if you consented to store it, and the system instructions needed to generate an answer in that tradition;</li>
+        <li>the tradition you selected (as stated in the AI permission request) and the system instructions needed to generate an answer in that tradition;</li>
         <li>for prayer generation: the selected occasion and any description you enter;</li>
         <li>for verse explanation: the Bible reference and verse text you ask about;</li>
         <li>technical request metadata, such as the time of the request and the app version.</li>
@@ -158,7 +158,7 @@
         <li><strong>Support communications:</strong> retained for as long as needed to resolve your request and comply with legal obligations.</li>
       </ul>
       <p><strong>Withdraw AI/TTS consent:</strong> open Settings → Privacy and turn off the AI/voiceover permission. This stops future requests, but does not delete data that was already sent to Google or ElevenLabs. You can also contact us to request deletion.</p>
-      <p><strong>Withdraw sensitive-data consent:</strong> turn off “Store my tradition” in Settings → Privacy, change your tradition, or contact us. If you withdraw consent, we will stop using your tradition to personalize the app and will delete it from cloud storage where required.</p>
+      <p><strong>Withdraw sensitive-data consent:</strong> turn off “Store my tradition” in Settings → Privacy or contact us. If you withdraw consent, we will delete your tradition from your account and unsubscribe you from topic notifications. Your choice stays on your device until you change it, and is included in AI requests while the AI permission is on.</p>
       <p><strong>Export:</strong> use Settings → Export my data.</p>
       <p><strong>Delete:</strong> use Settings → Delete account (for signed-in users) or Settings → Delete my data (for guests). Deleting your account deletes your Firebase Authentication account and Cloud Firestore data. Some data may remain in backups and provider logs for the periods described above. Step-by-step instructions and a web request option (no app reinstall needed): <a href="https://davinchi.dev/apps/slovo/delete-account.html">davinchi.dev/apps/slovo/delete-account.html</a>.</p>
 
@@ -187,7 +187,7 @@
 
     <section id="ru" class="ru" lang="ru">
       <h1>Политика конфиденциальности — «Слово» (Slovo)</h1>
-      <p class="meta">Обновлено: 28 октября 2026 г. · Вступает в силу: 19 октября 2026 г. · Издатель: DaVinchi Dev (DAVINCHI DEV INC., Нью-Йорк, США) · Контакт: <a href="mailto:info@davinchi.dev">info@davinchi.dev</a></p>
+      <p class="meta">Обновлено: 23 декабря 2026 г. · Вступает в силу: 19 октября 2026 г. · Издатель: DaVinchi Dev (DAVINCHI DEV INC., Нью-Йорк, США) · Контакт: <a href="mailto:info@davinchi.dev">info@davinchi.dev</a></p>
 
       <div class="summary">
         <p><strong>Коротко.</strong> Для входа, синхронизации, push-уведомлений и диагностики мы используем <strong>Firebase (Google)</strong>; для AI-ответов и генерации молитв — <strong>Google Gemini API</strong>; для озвучки — <strong>ElevenLabs</strong>; для проксирования запросов — <strong>Cloudflare Workers</strong>. Перед отправкой данных в AI и озвучку мы спрашиваем ваше разрешение. Мы не продаём персональные данные, не используем их для рекламы и не отслеживаем вас между приложениями и сайтами.</p>
@@ -211,7 +211,7 @@
 
       <h3>2.2 Религиозные предпочтения и настройки</h3>
       <ul>
-        <li><strong>Традиция:</strong> православие, католицизм, изучение христианства или «пока не определился». Это сведения о религиозных или философских убеждениях. Мы храним их только при наличии отдельного согласия на обработку особой категории данных.</li>
+        <li><strong>Традиция:</strong> православие, католицизм, изучение христианства или «пока не определился». Это сведения о религиозных или философских убеждениях. Выбор хранится на вашем устройстве, чтобы подстроить приложение. В аккаунте мы храним его и используем для тематических уведомлений только при отдельном согласии («Хранить традицию»).</li>
         <li><strong>Другие настройки:</strong> регион, язык, тема, время напоминаний, настройки уведомлений, выбранный голос и блокировка приложения.</li>
       </ul>
 
@@ -229,7 +229,7 @@
       <h3>2.5 Технические данные, уведомления и диагностика</h3>
       <ul>
         <li><strong>Данные устройства и приложения:</strong> тип устройства, операционная система, версия приложения, язык и общая техническая информация.</li>
-        <li><strong>Push-данные:</strong> токен Firebase Cloud Messaging (FCM), платформа и подписки на темы (например, регион и традиция), если уведомления включены.</li>
+        <li><strong>Push-данные:</strong> токен Firebase Cloud Messaging (FCM), платформа и подписки на темы (регион; традиция — только при отдельном согласии), если уведомления включены.</li>
         <li><strong>Диагностика:</strong> журналы сбоев, стек-трейсы, данные о производительности, сообщения об ошибках и связанная диагностическая информация Firebase Crashlytics.</li>
         <li><strong>Сетевые данные:</strong> IP-адрес, время запроса и метаданные запроса, которые обрабатываются нашими провайдерами хостинга и прокси при обращении приложения к нашим серверам.</li>
       </ul>
@@ -249,7 +249,7 @@
       <ul>
         <li>Для основных функций приложения: чтения Библии, молитв, AI-ответов, генерации молитв, объяснения стихов и озвучки.</li>
         <li>Для аутентификации и, после входа, синхронизации данных между устройствами.</li>
-        <li>Для персонализации в соответствии с выбранной традицией — только при отдельном согласии на обработку особой категории данных.</li>
+        <li>Для персонализации в соответствии с выбранной традицией — на вашем устройстве; для хранения в аккаунте и тематических уведомлений — только при отдельном согласии.</li>
         <li>Для утренних и вечерних напоминаний и других уведомлений — только если вы их включили.</li>
         <li>Для безопасности, предотвращения злоупотреблений, отладки и диагностики сбоев.</li>
         <li>Для соблюдения применимого законодательства и ответов на законные запросы.</li>
@@ -261,7 +261,7 @@
       <ul>
         <li>текст вашего вопроса;</li>
         <li>текущую беседу, включая ваши предыдущие сообщения и предыдущие ответы помощника;</li>
-        <li>выбранную традицию, если вы дали согласие на её хранение, и системные инструкции, необходимые для ответа в этой традиции;</li>
+        <li>выбранную традицию (это указано в запросе разрешения на AI) и системные инструкции, необходимые для ответа в этой традиции;</li>
         <li>для генерации молитвы — выбранный повод и введённое вами описание;</li>
         <li>для объяснения стиха — ссылку на стих и его текст;</li>
         <li>технические метаданные запроса, например время запроса и версию приложения.</li>
@@ -297,7 +297,7 @@
         <li><strong>Обращения в поддержку:</strong> хранятся столько, сколько нужно для решения запроса и соблюдения закона.</li>
       </ul>
       <p><strong>Отзыв согласия на AI/озвучку:</strong> откройте «Настройки» → «Конфиденциальность» и отключите разрешение на AI/озвучку. Это остановит будущие запросы, но не удалит данные, уже отправленные в Google или ElevenLabs. Вы также можете связаться с нами для запроса удаления.</p>
-      <p><strong>Отзыв согласия на особую категорию данных:</strong> отключите «Хранить традицию» в «Настройках» → «Конфиденциальность», измените традицию или свяжитесь с нами. После отзыва мы прекратим использовать традицию для персонализации и удалим её из облака, где это требуется.</p>
+      <p><strong>Отзыв согласия на особую категорию данных:</strong> отключите «Хранить традицию» в «Настройках» → «Конфиденциальность» или свяжитесь с нами. После отзыва мы удалим традицию из аккаунта и отпишем вас от тематических уведомлений. На устройстве выбор останется, пока вы его не измените, и будет передаваться в AI-запросах, пока действует разрешение на AI.</p>
       <p><strong>Экспорт:</strong> «Настройки» → «Экспорт моих данных».</p>
       <p><strong>Удаление:</strong> «Настройки» → «Удалить аккаунт» (для вошедших) или «Удалить мои данные» (для гостя). Удаление аккаунта удаляет аккаунт Firebase Authentication и данные Cloud Firestore. Часть данных может оставаться в резервных копиях и журналах провайдеров в течение сроков, указанных выше. Пошаговая инструкция и запрос удаления через веб (без переустановки приложения): <a href="https://davinchi.dev/apps/slovo/delete-account.html">davinchi.dev/apps/slovo/delete-account.html</a>.</p>
 

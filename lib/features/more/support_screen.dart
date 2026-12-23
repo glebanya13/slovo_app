@@ -23,20 +23,13 @@ class SupportScreen extends StatelessWidget {
           AppCard(
             color: c.surfaceWarm,
             child: Text(
-              'Если вам тяжело прямо сейчас — откройте экран экстренной помощи. '
-              'По техническим вопросам напишите нам на почту.',
+              'По вопросам работы приложения и предложениям напишите нам на почту.',
               style: t.bodyMedium,
             ),
           ),
           const SizedBox(height: 16),
           GroupCard(
             children: [
-              ListRowCard(
-                leading: IconBadge(PhosphorIconsRegular.lifebuoy, tint: c.danger),
-                title: 'Мне нужна помощь сейчас',
-                subtitle: 'Кризисный экран с телефонами доверия',
-                onTap: () => context.push('/help-now'),
-              ),
               ListRowCard(
                 leading: const IconBadge(PhosphorIconsRegular.envelope),
                 title: 'Написать в поддержку',

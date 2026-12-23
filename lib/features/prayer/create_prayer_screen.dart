@@ -91,6 +91,7 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
 
   Future<void> _generate() async {
     if (!await ensureAiConsent(context, ref)) return;
+    if (!mounted) return;
     _sub?.cancel();
     _reveal?.dispose();
     setState(() {
@@ -127,9 +128,7 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
           .read(geminiServiceProvider)
           .streamReply(
             history: [ChatTurn(fromUser: true, text: prompt)],
-            tradition: ref.read(sessionProvider).specialDataConsent
-                ? ref.read(sessionProvider).tradition
-                : Tradition.undecided,
+            tradition: ref.read(sessionProvider).tradition,
           )
           .listen(
             (chunk) => _reveal?.add(chunk),
@@ -223,7 +222,8 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
                   Row(
                     children: [
                       Expanded(child: Text(_occasion, style: t.titleMedium)),
-                      if (!_usedFallback) const AiBadge(label: 'составлено с AI'),
+                      if (!_usedFallback)
+                        const AiBadge(label: 'составлено с AI'),
                     ],
                   ),
                   const SizedBox(height: 10),

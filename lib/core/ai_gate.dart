@@ -18,6 +18,7 @@ Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref) async {
 
   final accepted = await showModalBottomSheet<bool>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     builder: (sheet) {
       final c = sheet.colors;
@@ -60,7 +61,7 @@ Future<bool> ensureAiConsent(BuildContext context, WidgetRef ref) async {
                   style: t.bodyMedium,
                   items: const [
                     'Текст вопроса и предыдущие сообщения текущей беседы.',
-                    'Выбранная традиция (сведения о религиозных взглядах), если вы разрешили её хранить.',
+                    'Выбранная традиция (сведения о религиозных взглядах), чтобы учесть её в ответе.',
                     'Для молитвы — повод и описание, которое вы указали.',
                     'Для объяснения стиха — ссылка и текст стиха.',
                     'Для озвучки — текст, который вы выбрали.',

@@ -26,7 +26,8 @@ class AuthService {
   }
 
   static String _nonce([int length = 32]) {
-    const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
+    const chars =
+        '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
     final r = Random.secure();
     return List.generate(length, (_) => chars[r.nextInt(chars.length)]).join();
   }
@@ -36,7 +37,10 @@ class AuthService {
     final hashed = sha256.convert(utf8.encode(rawNonce)).toString();
     try {
       final apple = await SignInWithApple.getAppleIDCredential(
-        scopes: [AppleIDAuthorizationScopes.email, AppleIDAuthorizationScopes.fullName],
+        scopes: [
+          AppleIDAuthorizationScopes.email,
+          AppleIDAuthorizationScopes.fullName,
+        ],
         nonce: hashed,
       );
       final credential = OAuthProvider('apple.com').credential(
@@ -44,7 +48,10 @@ class AuthService {
         rawNonce: rawNonce,
         accessToken: apple.authorizationCode,
       );
-      final name = [apple.givenName, apple.familyName].whereType<String>().join(' ').trim();
+      final name = [
+        apple.givenName,
+        apple.familyName,
+      ].whereType<String>().join(' ').trim();
       return (credential, name.isEmpty ? null : name);
     } on SignInWithAppleAuthorizationException catch (e) {
       if (e.code == AuthorizationErrorCode.canceled) throw AuthCancelled();
@@ -74,25 +81,35 @@ class AuthService {
     final google = await _google();
     try {
       final account = await google.authenticate();
-      return GoogleAuthProvider.credential(idToken: account.authentication.idToken);
+      return GoogleAuthProvider.credential(
+        idToken: account.authentication.idToken,
+      );
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) throw AuthCancelled();
       rethrow;
     }
   }
 
-  Future<User?> signInWithGoogle() async => (await _auth.signInWithCredential(await _googleCredential())).user;
+  Future<User?> signInWithGoogle() async =>
+      (await _auth.signInWithCredential(await _googleCredential())).user;
 
   Future<User?> signInWithEmail(String email, String password) async =>
-      (await _auth.signInWithEmailAndPassword(email: email.trim(), password: password)).user;
+      (await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      )).user;
 
   Future<User?> registerWithEmail(String email, String password) async {
-    final user = (await _auth.createUserWithEmailAndPassword(email: email.trim(), password: password)).user;
+    final user = (await _auth.createUserWithEmailAndPassword(
+      email: email.trim(),
+      password: password,
+    )).user;
     await user?.sendEmailVerification();
     return user;
   }
 
-  Future<void> resetPassword(String email) => _auth.sendPasswordResetEmail(email: email.trim());
+  Future<void> resetPassword(String email) =>
+      _auth.sendPasswordResetEmail(email: email.trim());
 
   Future<void> signOut() async {
     if (_googleReady) await GoogleSignIn.instance.signOut();
@@ -132,7 +149,9 @@ class AuthService {
       appleAuthCode = apple.authorizationCode;
     } else if (providers.contains('google.com')) {
       await user.reauthenticateWithCredential(await _googleCredential());
-    } else if (providers.contains('password') && user.email != null && promptPassword != null) {
+    } else if (providers.contains('password') &&
+        user.email != null &&
+        promptPassword != null) {
       final password = await promptPassword();
       if (password == null || password.isEmpty) throw AuthCancelled();
       await user.reauthenticateWithCredential(
@@ -148,7 +167,9 @@ class AuthService {
   }
 }
 
-final authServiceProvider = Provider<AuthService>((_) => AuthService(FirebaseAuth.instance));
+final authServiceProvider = Provider<AuthService>(
+  (_) => AuthService(FirebaseAuth.instance),
+);
 
 /// Понятное сообщение об ошибке входа.
 String authErrorText(Object e) {
@@ -158,7 +179,9 @@ String authErrorText(Object e) {
       'operation-not-allowed' => 'Этот способ входа пока не включён',
       'user-disabled' => 'Аккаунт заблокирован',
       'invalid-email' => 'Неверный формат email',
-      'invalid-credential' || 'wrong-password' || 'user-not-found' => 'Неверный email или пароль',
+      'invalid-credential' ||
+      'wrong-password' ||
+      'user-not-found' => 'Неверный email или пароль',
       'email-already-in-use' => 'Этот email уже зарегистрирован — войдите',
       'weak-password' => 'Пароль слишком простой: минимум 6 символов',
       'too-many-requests' => 'Слишком много попыток. Попробуйте позже',
@@ -168,7 +191,8 @@ String authErrorText(Object e) {
   }
   if (e is SignInWithAppleAuthorizationException) {
     return switch (e.code) {
-      AuthorizationErrorCode.notHandled => 'Вход через Apple недоступен на этом устройстве',
+      AuthorizationErrorCode.notHandled =>
+        'Вход через Apple недоступен на этом устройстве',
       AuthorizationErrorCode.failed => 'Не удалось выполнить вход через Apple',
       _ => 'Не удалось войти через Apple (${e.code.name})',
     };

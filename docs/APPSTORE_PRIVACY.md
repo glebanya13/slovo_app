@@ -24,6 +24,10 @@ Before the first AI or text-to-speech request, the app must show an in-app discl
 
 The disclosure must be shown before sending data. A toggle with only “Without name and contacts” is not sufficient.
 
+### Tradition (religious beliefs)
+
+Stored in the account and used for FCM topics only with the separate “Store my tradition” consent (onboarding and Settings → Privacy, off by default). It is sent to Gemini under the AI consent, which names it.
+
 ## 3. Privacy Policy
 
 The public policy is at:
@@ -81,7 +85,7 @@ ElevenLabs retains data by default under its terms. Check whether Zero Retention
 3. In App Review Information, add a note describing the AI/TTS data flow and how to test the consent screen.
 4. Reply to the review message.
 
-Current project version is `1.0.0+3`, so the next upload is `1.0 (3)` unless build 3 was already uploaded — in that case increment to `1.0.0+4`.
+Current project version is `1.1.0+8`, so the next upload is `1.1.0 (8)` unless build 8 was already uploaded — in that case increment to `1.1.0+9`.
 
 Suggested reply:
 

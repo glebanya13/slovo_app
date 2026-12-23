@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/app_actions.dart';
+import '../../core/l10n.dart';
 import '../../design/widgets.dart';
 import '../../state/app_state.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -23,20 +24,37 @@ class MoreScreen extends ConsumerWidget {
     final s = ref.watch(sessionProvider);
     final journal = ref.watch(journalProvider).length;
     final prayers = ref.watch(myPrayersProvider).length;
-    final bookmarks = ref.watch(readerMarksProvider).values.where((m) => m.bookmarked).length;
+    final bookmarks = ref
+        .watch(readerMarksProvider)
+        .values
+        .where((m) => m.bookmarked)
+        .length;
     final fbUser = FirebaseAuth.instance.currentUser;
-    final profileName = s.name.isNotEmpty ? s.name : (fbUser?.displayName?.trim() ?? '');
+    final profileName = s.name.isNotEmpty
+        ? s.name
+        : (fbUser?.displayName?.trim() ?? '');
     final profileEmail = fbUser?.email?.trim() ?? '';
 
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-          padding: const EdgeInsets.fromLTRB(AppSpace.page, 4, AppSpace.page, 28),
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.page,
+            4,
+            AppSpace.page,
+            28,
+          ),
           children: [
             Align(
               alignment: Alignment.centerRight,
-              child: IconButton(tooltip: 'Настройки', onPressed: () => context.go('/more/settings'), icon: const Icon(PhosphorIconsRegular.gear)),
+              child: IconButton(
+                tooltip: context.tr('Настройки', 'Settings'),
+                onPressed: () => context.go('/more/settings'),
+                icon: const Icon(PhosphorIconsRegular.gear),
+              ),
             ),
             Row(
               children: [
@@ -45,7 +63,12 @@ class MoreScreen extends ConsumerWidget {
                     shape: BoxShape.circle,
                     border: Border.all(color: c.surface, width: 3),
                   ),
-                  child: const Photo('avatar_landscape', radius: 44, width: 88, height: 88),
+                  child: const Photo(
+                    'avatar_landscape',
+                    radius: 44,
+                    width: 88,
+                    height: 88,
+                  ),
                 ),
                 const SizedBox(width: 18),
                 Expanded(
@@ -56,7 +79,14 @@ class MoreScreen extends ConsumerWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              s.isGuest ? 'Гость' : (profileName.isEmpty ? 'Мой профиль' : profileName),
+                              s.isGuest
+                                  ? context.tr('Гость', 'Guest')
+                                  : (profileName.isEmpty
+                                        ? context.tr(
+                                            'Мой профиль',
+                                            'My profile',
+                                          )
+                                        : profileName),
                               style: t.headlineSmall,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -67,20 +97,39 @@ class MoreScreen extends ConsumerWidget {
                             tooltip: 'Изменить имя',
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                            icon: Icon(PhosphorIconsRegular.pencilSimple, size: 18, color: c.goldStrong),
-                            onPressed: () => _editName(context, ref, profileName),
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            icon: Icon(
+                              PhosphorIconsRegular.pencilSimple,
+                              size: 18,
+                              color: c.goldStrong,
+                            ),
+                            onPressed: () =>
+                                _editName(context, ref, profileName),
                           ),
                         ],
                       ),
                       if (!s.isGuest && profileEmail.isNotEmpty) ...[
                         const SizedBox(height: 2),
-                        Text(profileEmail, style: t.bodySmall?.copyWith(color: c.textMuted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(
+                          profileEmail,
+                          style: t.bodySmall?.copyWith(color: c.textMuted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                       const SizedBox(height: 4),
-                      Text('Иду вместе с Богом', style: t.bodyMedium?.copyWith(color: c.textMuted)),
+                      Text(
+                        context.tr('Иду вместе с Богом', 'Walking with God'),
+                        style: t.bodyMedium?.copyWith(color: c.textMuted),
+                      ),
                       const SizedBox(height: 2),
-                      Text(s.tradition.title, style: t.bodySmall?.copyWith(color: c.goldStrong)),
+                      Text(
+                        s.tradition.title,
+                        style: t.bodySmall?.copyWith(color: c.goldStrong),
+                      ),
                     ],
                   ),
                 ),
@@ -88,36 +137,73 @@ class MoreScreen extends ConsumerWidget {
             ),
             if (s.isGuest) ...[
               const SizedBox(height: 14),
-              PrimaryButton(label: 'Войти, чтобы не потерять данные', onPressed: () => context.push('/auth')),
+              PrimaryButton(
+                label: context.tr(
+                  'Войти, чтобы не потерять данные',
+                  'Sign in to keep your data',
+                ),
+                onPressed: () => context.push('/auth'),
+              ),
             ],
             const SizedBox(height: AppSpace.xxl),
             Row(
               children: [
-                _Stat(value: '$journal', label: 'записей\nв дневнике'),
+                _Stat(
+                  value: '$journal',
+                  label: context.tr('записей\nв дневнике', 'journal\nentries'),
+                ),
                 Container(width: 1, height: 40, color: c.border),
-                _Stat(value: '$prayers', label: 'моих\nмолитв'),
+                _Stat(
+                  value: '$prayers',
+                  label: context.tr('моих\nмолитв', 'my\nprayers'),
+                ),
                 Container(width: 1, height: 40, color: c.border),
-                _Stat(value: '$bookmarks', label: 'закладок\nв Библии'),
+                _Stat(
+                  value: '$bookmarks',
+                  label: context.tr('закладок\nв Библии', 'Bible\nbookmarks'),
+                ),
               ],
             ),
             const SizedBox(height: AppSpace.xxl),
             FlatSection(
               children: [
-                SettingsTile(icon: PhosphorIconsRegular.chartLine, iconColor: c.gold, title: 'История пути', onTap: () => context.go('/more/history')),
-                SettingsTile(icon: PhosphorIconsRegular.notePencil, iconColor: c.gold, title: 'Мой дневник', onTap: () => context.go('/more/journal')),
-                SettingsTile(icon: PhosphorIconsRegular.flowerLotus, iconColor: c.gold, title: 'Подготовка к исповеди', onTap: () => context.push('/confession')),
-                SettingsTile(icon: PhosphorIconsRegular.gear, iconColor: c.gold, title: 'Настройки', onTap: () => context.go('/more/settings')),
-                SettingsTile(icon: PhosphorIconsRegular.bell, iconColor: c.gold, title: 'Уведомления', onTap: () => context.push('/notifications')),
-                SettingsTile(icon: PhosphorIconsRegular.info, iconColor: c.gold, title: 'Помощь и поддержка', onTap: () => context.push('/more/support')),
+                SettingsTile(
+                  icon: PhosphorIconsRegular.chartLine,
+                  iconColor: c.gold,
+                  title: context.tr('История пути', 'Journey history'),
+                  onTap: () => context.go('/more/history'),
+                ),
+                SettingsTile(
+                  icon: PhosphorIconsRegular.notePencil,
+                  iconColor: c.gold,
+                  title: context.tr('Мой дневник', 'My journal'),
+                  onTap: () => context.go('/more/journal'),
+                ),
+                SettingsTile(
+                  icon: PhosphorIconsRegular.flowerLotus,
+                  iconColor: c.gold,
+                  title: context.tr('Подготовка к исповеди', 'Confession prep'),
+                  onTap: () => context.push('/confession'),
+                ),
+                SettingsTile(
+                  icon: PhosphorIconsRegular.gear,
+                  iconColor: c.gold,
+                  title: context.tr('Настройки', 'Settings'),
+                  onTap: () => context.go('/more/settings'),
+                ),
+                SettingsTile(
+                  icon: PhosphorIconsRegular.bell,
+                  iconColor: c.gold,
+                  title: context.tr('Уведомления', 'Notifications'),
+                  onTap: () => context.push('/notifications'),
+                ),
+                SettingsTile(
+                  icon: PhosphorIconsRegular.info,
+                  iconColor: c.gold,
+                  title: context.tr('Помощь и поддержка', 'Help & support'),
+                  onTap: () => context.push('/more/support'),
+                ),
               ],
-            ),
-            const SizedBox(height: 14),
-            Center(
-              child: TextButton.icon(
-                onPressed: () => context.push('/help-now'),
-                icon: Icon(PhosphorIconsRegular.lifebuoy, color: c.danger, size: 20),
-                label: Text('Мне нужна помощь прямо сейчас', style: TextStyle(color: c.danger)),
-              ),
             ),
           ],
         ),
@@ -125,39 +211,17 @@ class MoreScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _editName(BuildContext context, WidgetRef ref, String currentName) async {
-    final ctrl = TextEditingController(text: currentName);
+  Future<void> _editName(
+    BuildContext context,
+    WidgetRef ref,
+    String currentName,
+  ) async {
     final saved = await showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
-      builder: (sheet) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(24, 8, 24, MediaQuery.viewInsetsOf(sheet).bottom + 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Имя в профиле', style: sheet.text.titleLarge),
-              const SizedBox(height: 12),
-              TextField(
-                controller: ctrl,
-                autofocus: true,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(hintText: 'Как к вам обращаться?'),
-                onSubmitted: (v) => Navigator.pop(sheet, v.trim()),
-              ),
-              const SizedBox(height: 16),
-              PrimaryButton(
-                label: 'Сохранить',
-                onPressed: () => Navigator.pop(sheet, ctrl.text.trim()),
-              ),
-            ],
-          ),
-        ),
-      ),
+      builder: (_) => _EditNameSheet(initialName: currentName),
     );
-    ctrl.dispose();
     if (saved == null || !context.mounted) return;
     ref.read(sessionProvider.notifier).update((s) => s.copyWith(name: saved));
     final user = FirebaseAuth.instance.currentUser;
@@ -175,6 +239,61 @@ class MoreScreen extends ConsumerWidget {
   }
 }
 
+class _EditNameSheet extends StatefulWidget {
+  const _EditNameSheet({required this.initialName});
+  final String initialName;
+
+  @override
+  State<_EditNameSheet> createState() => _EditNameSheetState();
+}
+
+class _EditNameSheetState extends State<_EditNameSheet> {
+  late final TextEditingController _ctrl = TextEditingController(
+    text: widget.initialName,
+  );
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        8,
+        24,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Имя в профиле', style: context.text.titleLarge),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(
+              hintText: 'Как к вам обращаться?',
+            ),
+            onSubmitted: (v) => Navigator.pop(context, v.trim()),
+          ),
+          const SizedBox(height: 16),
+          PrimaryButton(
+            label: 'Сохранить',
+            onPressed: () => Navigator.pop(context, _ctrl.text.trim()),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _Stat extends StatelessWidget {
   const _Stat({required this.value, required this.label});
   final String value;
@@ -182,12 +301,19 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Column(
-          children: [
-            Text(value, style: context.text.headlineSmall),
-            const SizedBox(height: 2),
-            Text(label, textAlign: TextAlign.center, style: context.text.bodySmall?.copyWith(color: context.colors.textMuted, fontSize: 11.5)),
-          ],
+    child: Column(
+      children: [
+        Text(value, style: context.text.headlineSmall),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: context.text.bodySmall?.copyWith(
+            color: context.colors.textMuted,
+            fontSize: 11.5,
+          ),
         ),
-      );
+      ],
+    ),
+  );
 }

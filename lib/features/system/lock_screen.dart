@@ -67,18 +67,17 @@ class _LockScreenState extends ConsumerState<LockScreen> {
               ),
               if (_error != null) ...[
                 const SizedBox(height: 16),
-                Text(_error!, textAlign: TextAlign.center, style: t.bodyMedium?.copyWith(color: c.danger)),
+                Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: t.bodyMedium?.copyWith(color: c.danger),
+                ),
               ],
               const Spacer(),
               PrimaryButton(
                 label: _busy ? 'Проверка…' : 'Разблокировать',
                 icon: PhosphorIconsRegular.fingerprint,
                 onPressed: _busy ? null : _unlock,
-              ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: () => context.push('/help-now'),
-                child: Text('Мне нужна помощь сейчас', style: TextStyle(color: c.danger)),
               ),
             ],
           ),

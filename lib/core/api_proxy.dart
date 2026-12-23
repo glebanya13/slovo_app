@@ -23,7 +23,9 @@ Future<String> firebaseIdToken() async {
   final auth = FirebaseAuth.instance;
   final user =
       auth.currentUser ??
-      (await auth.signInAnonymously().timeout(const Duration(seconds: 15))).user;
+      (await auth.signInAnonymously().timeout(
+        const Duration(seconds: 15),
+      )).user;
   if (user == null) {
     throw StateError('Не удалось получить сессию Firebase');
   }

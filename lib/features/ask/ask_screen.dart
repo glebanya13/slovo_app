@@ -21,6 +21,7 @@ class AskScreen extends ConsumerStatefulWidget {
 
 class _AskScreenState extends ConsumerState<AskScreen> {
   final _input = TextEditingController();
+  bool _opening = false;
 
   static const _suggestions = [
     'Почему Бог допускает страдания?',
@@ -37,11 +38,16 @@ class _AskScreenState extends ConsumerState<AskScreen> {
   }
 
   Future<void> _ask(String q) async {
-    if (q.trim().isEmpty) return;
-    if (!await ensureAiConsent(context, ref)) return;
-    if (!mounted) return;
-    _input.clear();
-    context.push('/chat?q=${Uri.encodeComponent(q.trim())}');
+    if (q.trim().isEmpty || _opening) return;
+    _opening = true;
+    try {
+      if (!await ensureAiConsent(context, ref)) return;
+      if (!mounted) return;
+      _input.clear();
+      context.push('/chat?q=${Uri.encodeComponent(q.trim())}');
+    } finally {
+      _opening = false;
+    }
   }
 
   @override
@@ -58,19 +64,31 @@ class _AskScreenState extends ConsumerState<AskScreen> {
     final history = ref.watch(chatHistoryProvider);
 
     return Scaffold(
-      appBar: appHeader(context, 'Спросить', actions: [
+      appBar: appHeader(
+        context,
+        'Спросить',
+        actions: [
           IconButton(
-            tooltip: s.privateAi ? 'Приватный режим включён' : 'Приватный режим',
+            tooltip: s.privateAi
+                ? 'Приватный режим включён'
+                : 'Приватный режим',
             onPressed: () {
-              final next = !s.privateAi;
-              ref.read(sessionProvider.notifier).update((x) => x.copyWith(privateAi: next));
-              if (next) ref.read(chatHistoryProvider.notifier).clear();
+              ref.read(sessionProvider.notifier).setPrivateAi(!s.privateAi);
             },
-            icon: Icon(s.privateAi ? PhosphorIconsRegular.lock : PhosphorIconsRegular.lockOpen, color: s.privateAi ? c.goldStrong : null),
+            icon: Icon(
+              s.privateAi
+                  ? PhosphorIconsRegular.lock
+                  : PhosphorIconsRegular.lockOpen,
+              color: s.privateAi ? c.goldStrong : null,
+            ),
           ),
-      ]),
+        ],
+      ),
       body: ListView(
-        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
         children: [
           AppCard(
@@ -78,11 +96,18 @@ class _AskScreenState extends ConsumerState<AskScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  const IconBadge(PhosphorIconsRegular.sparkle),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text('Помощник в вопросах веры', style: t.titleMedium)),
-                ]),
+                Row(
+                  children: [
+                    const IconBadge(PhosphorIconsRegular.sparkle),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Помощник в вопросах веры',
+                        style: t.titleMedium,
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 10),
                 Text(
                   'Я могу помочь изучать Писание, молиться, разбирать вопросы веры, готовиться к исповеди и просто поговорить. '
@@ -91,7 +116,10 @@ class _AskScreenState extends ConsumerState<AskScreen> {
                 ),
                 if (s.privateAi) ...[
                   const SizedBox(height: 8),
-                  Text('Приватный режим: беседы не сохраняются', style: t.bodySmall?.copyWith(color: c.goldStrong)),
+                  Text(
+                    'Приватный режим: беседы не сохраняются',
+                    style: t.bodySmall?.copyWith(color: c.goldStrong),
+                  ),
                 ],
               ],
             ),
@@ -104,7 +132,10 @@ class _AskScreenState extends ConsumerState<AskScreen> {
               onTap: () => context.push('/chat'),
               child: Row(
                 children: [
-                  Icon(PhosphorIconsRegular.chatCircleDots, color: c.goldStrong),
+                  Icon(
+                    PhosphorIconsRegular.chatCircleDots,
+                    color: c.goldStrong,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -128,47 +159,57 @@ class _AskScreenState extends ConsumerState<AskScreen> {
             controller: _input,
             onSend: () => _ask(_input.text),
             onMic: () async {
-              if (await dictateInto(context, _input) && mounted) _ask(_input.text);
+              if (await dictateInto(context, _input) && mounted) {
+                _ask(_input.text);
+              }
             },
           ),
           const SectionHeader('Частые вопросы'),
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: [for (final q in _suggestions) SoftChip(label: q, onTap: () => _ask(q))],
+            children: [
+              for (final q in _suggestions)
+                SoftChip(label: q, onTap: () => _ask(q)),
+            ],
           ),
           const SectionHeader('Режимы'),
           FlatSection(
             children: [
               ListRowCard(
-                leading: IconBadge(PhosphorIconsRegular.arrowsLeftRight, tint: c.goldStrong),
+                leading: IconBadge(
+                  PhosphorIconsRegular.arrowsLeftRight,
+                  tint: c.goldStrong,
+                ),
                 title: 'Православие и католицизм',
                 subtitle: 'Нейтральное сравнение учений и практик',
-                onTap: () => _ask('Сравни: что такое Евхаристия в православии и католицизме?'),
+                onTap: () => _ask(
+                  'Сравни: что такое Евхаристия в православии и католицизме?',
+                ),
               ),
               ListRowCard(
-                leading: IconBadge(PhosphorIconsRegular.flowerLotus, tint: c.gold),
+                leading: IconBadge(
+                  PhosphorIconsRegular.flowerLotus,
+                  tint: c.gold,
+                ),
                 title: 'Подготовка к исповеди',
                 subtitle: 'Хранится только на этом телефоне',
                 onTap: () => context.push('/confession'),
               ),
               ListRowCard(
-                leading: IconBadge(PhosphorIconsRegular.waveform, tint: c.goldStrong),
+                leading: IconBadge(
+                  PhosphorIconsRegular.waveform,
+                  tint: c.goldStrong,
+                ),
                 title: 'Поговорить голосом',
                 subtitle: 'Диктовка вопроса',
                 onTap: () async {
-                  if (await dictateInto(context, _input) && mounted) _ask(_input.text);
+                  if (await dictateInto(context, _input) && mounted) {
+                    _ask(_input.text);
+                  }
                 },
               ),
             ],
-          ),
-          const SizedBox(height: 18),
-          Center(
-            child: TextButton.icon(
-              onPressed: () => context.push('/help-now'),
-              icon: Icon(PhosphorIconsRegular.lifebuoy, color: c.danger),
-              label: Text('Мне нужна помощь прямо сейчас', style: TextStyle(color: c.danger)),
-            ),
           ),
         ],
       ),

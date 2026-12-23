@@ -13,10 +13,10 @@ class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
   Future<void> _sync(WidgetRef ref) => rescheduleReminders(
-        session: ref.read(sessionProvider),
-        reminders: ref.read(localReminderProvider),
-        push: ref.read(pushServiceProvider),
-      );
+    session: ref.read(sessionProvider),
+    reminders: ref.read(localReminderProvider),
+    push: ref.read(pushServiceProvider),
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -24,13 +24,21 @@ class NotificationsScreen extends ConsumerWidget {
     final t = context.text;
     final s = ref.watch(sessionProvider);
     final n = ref.read(sessionProvider.notifier);
-    final morning = TimeOfDay(hour: s.morningHour, minute: s.morningMinute).format(context);
-    final evening = TimeOfDay(hour: s.eveningHour, minute: s.eveningMinute).format(context);
+    final morning = TimeOfDay(
+      hour: s.morningHour,
+      minute: s.morningMinute,
+    ).format(context);
+    final evening = TimeOfDay(
+      hour: s.eveningHour,
+      minute: s.eveningMinute,
+    ).format(context);
 
     return Scaffold(
       appBar: appHeader(context, 'Уведомления'),
       body: ListView(
-        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
         children: [
           AppCard(
@@ -46,44 +54,88 @@ class NotificationsScreen extends ConsumerWidget {
           GroupCard(
             children: [
               ListRowCard(
-                leading: PastelIcon(PhosphorIconsRegular.cloudSun, Pastel.honey, size: 44, square: true),
+                leading: PastelIcon(
+                  PhosphorIconsRegular.cloudSun,
+                  Pastel.honey,
+                  size: 44,
+                  square: true,
+                ),
                 title: 'Утреннее напоминание',
-                subtitle: s.morningReminder && s.pushEnabled ? 'Каждый день в $morning' : 'Выключено',
+                subtitle: s.morningReminder && s.pushEnabled
+                    ? 'Каждый день в $morning'
+                    : 'Выключено',
                 trailing: BrandToggle(
                   value: s.morningReminder && s.pushEnabled,
                   onChanged: (v) async {
-                    n.update((x) => x.copyWith(morningReminder: v, pushEnabled: v || x.eveningReminder));
+                    n.update(
+                      (x) => x.copyWith(
+                        morningReminder: v,
+                        pushEnabled: v || x.eveningReminder,
+                      ),
+                    );
                     await _sync(ref);
                   },
                 ),
                 onTap: () async {
                   final picked = await showTimePicker(
                     context: context,
-                    initialTime: TimeOfDay(hour: s.morningHour, minute: s.morningMinute),
+                    initialTime: TimeOfDay(
+                      hour: s.morningHour,
+                      minute: s.morningMinute,
+                    ),
                   );
-                  if (picked == null) return;
-                  n.update((x) => x.copyWith(morningHour: picked.hour, morningMinute: picked.minute, morningReminder: true, pushEnabled: true));
+                  if (picked == null || !context.mounted) return;
+                  n.update(
+                    (x) => x.copyWith(
+                      morningHour: picked.hour,
+                      morningMinute: picked.minute,
+                      morningReminder: true,
+                      pushEnabled: true,
+                    ),
+                  );
                   await _sync(ref);
                 },
               ),
               ListRowCard(
-                leading: PastelIcon(PhosphorIconsRegular.moon, Pastel.lavender, size: 44, square: true),
+                leading: PastelIcon(
+                  PhosphorIconsRegular.moon,
+                  Pastel.lavender,
+                  size: 44,
+                  square: true,
+                ),
                 title: 'Вечернее напоминание',
-                subtitle: s.eveningReminder && s.pushEnabled ? 'Каждый день в $evening' : 'Выключено',
+                subtitle: s.eveningReminder && s.pushEnabled
+                    ? 'Каждый день в $evening'
+                    : 'Выключено',
                 trailing: BrandToggle(
                   value: s.eveningReminder && s.pushEnabled,
                   onChanged: (v) async {
-                    n.update((x) => x.copyWith(eveningReminder: v, pushEnabled: v || x.morningReminder));
+                    n.update(
+                      (x) => x.copyWith(
+                        eveningReminder: v,
+                        pushEnabled: v || x.morningReminder,
+                      ),
+                    );
                     await _sync(ref);
                   },
                 ),
                 onTap: () async {
                   final picked = await showTimePicker(
                     context: context,
-                    initialTime: TimeOfDay(hour: s.eveningHour, minute: s.eveningMinute),
+                    initialTime: TimeOfDay(
+                      hour: s.eveningHour,
+                      minute: s.eveningMinute,
+                    ),
                   );
-                  if (picked == null) return;
-                  n.update((x) => x.copyWith(eveningHour: picked.hour, eveningMinute: picked.minute, eveningReminder: true, pushEnabled: true));
+                  if (picked == null || !context.mounted) return;
+                  n.update(
+                    (x) => x.copyWith(
+                      eveningHour: picked.hour,
+                      eveningMinute: picked.minute,
+                      eveningReminder: true,
+                      pushEnabled: true,
+                    ),
+                  );
                   await _sync(ref);
                 },
               ),

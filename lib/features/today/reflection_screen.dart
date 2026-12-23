@@ -11,10 +11,12 @@ class EveningReflectionScreen extends ConsumerStatefulWidget {
   const EveningReflectionScreen({super.key});
 
   @override
-  ConsumerState<EveningReflectionScreen> createState() => _EveningReflectionScreenState();
+  ConsumerState<EveningReflectionScreen> createState() =>
+      _EveningReflectionScreenState();
 }
 
-class _EveningReflectionScreenState extends ConsumerState<EveningReflectionScreen> {
+class _EveningReflectionScreenState
+    extends ConsumerState<EveningReflectionScreen> {
   static const _questions = [
     'За что ты благодарен сегодня?',
     'Кого ты мог сегодня обидеть?',
@@ -24,7 +26,10 @@ class _EveningReflectionScreenState extends ConsumerState<EveningReflectionScree
   ];
 
   int _step = 0;
-  final _answers = List.generate(_questions.length, (_) => TextEditingController());
+  final _answers = List.generate(
+    _questions.length,
+    (_) => TextEditingController(),
+  );
 
   @override
   void dispose() {
@@ -37,10 +42,13 @@ class _EveningReflectionScreenState extends ConsumerState<EveningReflectionScree
   void _finish() {
     final text = [
       for (var i = 0; i < _questions.length; i++)
-        if (_answers[i].text.trim().isNotEmpty) '${_questions[i]}\n${_answers[i].text.trim()}',
+        if (_answers[i].text.trim().isNotEmpty)
+          '${_questions[i]}\n${_answers[i].text.trim()}',
     ].join('\n\n');
     if (text.isNotEmpty) {
-      ref.read(journalProvider.notifier).add(JournalEntry(date: DateTime.now(), text: text, mood: 3));
+      ref
+          .read(journalProvider.notifier)
+          .add(JournalEntry(date: DateTime.now(), text: text, mood: 3));
     }
     ref.read(practicesProvider.notifier).markDone('evening');
     setState(() => _step = _questions.length);
@@ -62,16 +70,30 @@ class _EveningReflectionScreenState extends ConsumerState<EveningReflectionScree
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Вечерняя молитва', style: context.text.headlineSmall),
+                        Text(
+                          'Вечерняя молитва',
+                          style: context.text.headlineSmall,
+                        ),
                         const SizedBox(height: 16),
                         Text(
                           'Господи, благодарю Тебя за прошедший день. Прости мне всё, чем я согрешил словом, делом и помышлением. Сохрани меня в эту ночь и дай мне мирный сон. Аминь.',
-                          style: context.text.bodyLarge?.copyWith(fontSize: 19, height: 1.6),
+                          style: context.text.bodyLarge?.copyWith(
+                            fontSize: 19,
+                            height: 1.6,
+                          ),
                         ),
                         const Spacer(),
-                        Text('Ответы сохранены в дневник', style: context.text.bodySmall?.copyWith(color: context.colors.textMuted)),
+                        Text(
+                          'Ответы сохранены в дневник',
+                          style: context.text.bodySmall?.copyWith(
+                            color: context.colors.textMuted,
+                          ),
+                        ),
                         const SizedBox(height: 12),
-                        PrimaryButton(label: 'Спокойной ночи', onPressed: () => context.pop()),
+                        PrimaryButton(
+                          label: 'Спокойной ночи',
+                          onPressed: () => context.pop(),
+                        ),
                       ],
                     )
                   : Column(
@@ -89,7 +111,10 @@ class _EveningReflectionScreenState extends ConsumerState<EveningReflectionScree
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(_questions[_step], style: context.text.headlineSmall),
+                                Text(
+                                  _questions[_step],
+                                  style: context.text.headlineSmall,
+                                ),
                                 const SizedBox(height: 16),
                                 TextField(
                                   key: ValueKey(_step),
@@ -97,7 +122,9 @@ class _EveningReflectionScreenState extends ConsumerState<EveningReflectionScree
                                   maxLines: 5,
                                   minLines: 3,
                                   autofocus: true,
-                                  decoration: const InputDecoration(hintText: 'Напиши пару слов — или пропусти'),
+                                  decoration: const InputDecoration(
+                                    hintText: 'Напиши пару слов — или пропусти',
+                                  ),
                                 ),
                               ],
                             ),
@@ -112,15 +139,21 @@ class _EveningReflectionScreenState extends ConsumerState<EveningReflectionScree
                                 child: const Text('Назад'),
                               ),
                             TextButton(
-                              onPressed: () => _step == _questions.length - 1 ? _finish() : setState(() => _step++),
+                              onPressed: () => _step == _questions.length - 1
+                                  ? _finish()
+                                  : setState(() => _step++),
                               child: const Text('Пропустить'),
                             ),
                             const Spacer(),
                             SizedBox(
                               width: 160,
                               child: PrimaryButton(
-                                label: _step == _questions.length - 1 ? 'Готово' : 'Дальше',
-                                onPressed: () => _step == _questions.length - 1 ? _finish() : setState(() => _step++),
+                                label: _step == _questions.length - 1
+                                    ? 'Готово'
+                                    : 'Дальше',
+                                onPressed: () => _step == _questions.length - 1
+                                    ? _finish()
+                                    : setState(() => _step++),
                               ),
                             ),
                           ],

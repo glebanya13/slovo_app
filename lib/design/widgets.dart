@@ -24,7 +24,10 @@ PreferredSizeWidget appHeader(
           automaticallyImplyLeading: false,
           toolbarHeight: 60,
           titleSpacing: canPop ? 0 : 20,
-          backgroundColor: Color.alphaBlend(c.surface.withValues(alpha: 0.72), c.background.withValues(alpha: 0.35)),
+          backgroundColor: Color.alphaBlend(
+            c.surface.withValues(alpha: 0.72),
+            c.background.withValues(alpha: 0.35),
+          ),
           leading: canPop
               ? IconButton(
                   tooltip: 'Назад',
@@ -34,7 +37,12 @@ PreferredSizeWidget appHeader(
               : null,
           title: Text(
             title,
-            style: serif ? context.text.headlineSmall : context.text.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w700),
+            style: serif
+                ? context.text.headlineSmall
+                : context.text.titleMedium?.copyWith(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
           ),
           actions: [...actions, const SizedBox(width: 8)],
         ),
@@ -67,7 +75,9 @@ class BrandToggle extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(15),
             color: value ? c.gold : c.chip,
-            border: Border.all(color: value ? c.goldStrong.withValues(alpha: 0.35) : c.border),
+            border: Border.all(
+              color: value ? c.goldStrong.withValues(alpha: 0.35) : c.border,
+            ),
           ),
           child: AnimatedAlign(
             duration: const Duration(milliseconds: 180),
@@ -79,7 +89,13 @@ class BrandToggle extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: value ? c.onGold : c.surface,
-                boxShadow: [BoxShadow(color: c.shadow, blurRadius: 4, offset: const Offset(0, 1))],
+                boxShadow: [
+                  BoxShadow(
+                    color: c.shadow,
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
               ),
             ),
           ),
@@ -99,6 +115,7 @@ class FlatSection extends StatelessWidget {
     if (children.isEmpty) return const SizedBox.shrink();
     final border = context.colors.border.withValues(alpha: 0.85);
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < children.length; i++) ...[
           if (i > 0) Divider(height: 1, color: border),
@@ -120,20 +137,34 @@ Future<bool> showBrandConfirm(
   final c = context.colors;
   final ok = await showModalBottomSheet<bool>(
     context: context,
+    useRootNavigator: true,
     backgroundColor: c.surface,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(AppRadius.sheet),
+      ),
     ),
     builder: (sheet) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpace.xxl, AppSpace.lg, AppSpace.xxl, AppSpace.xxl),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xxl,
+          AppSpace.lg,
+          AppSpace.xxl,
+          AppSpace.xxl,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(title, style: sheet.text.headlineSmall),
             const SizedBox(height: AppSpace.md),
-            Text(body, style: sheet.text.bodyLarge?.copyWith(color: c.textMuted, height: 1.45)),
+            Text(
+              body,
+              style: sheet.text.bodyLarge?.copyWith(
+                color: c.textMuted,
+                height: 1.45,
+              ),
+            ),
             const SizedBox(height: AppSpace.xxl),
             if (danger)
               FilledButton(
@@ -141,7 +172,9 @@ Future<bool> showBrandConfirm(
                   backgroundColor: c.danger,
                   foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
                 ),
                 onPressed: () => Navigator.pop(sheet, true),
                 child: Text(action),
@@ -154,7 +187,10 @@ Future<bool> showBrandConfirm(
             const SizedBox(height: AppSpace.sm),
             TextButton(
               onPressed: () => Navigator.pop(sheet, false),
-              child: Text('Отмена', style: sheet.text.bodyMedium?.copyWith(color: c.textMuted)),
+              child: Text(
+                'Отмена',
+                style: sheet.text.bodyMedium?.copyWith(color: c.textMuted),
+              ),
             ),
           ],
         ),
@@ -172,9 +208,9 @@ class CrossMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-        size: Size(size * 0.62, size),
-        painter: _CrossPainter(color ?? context.colors.gold),
-      );
+    size: Size(size * 0.62, size),
+    painter: _CrossPainter(color ?? context.colors.gold),
+  );
 }
 
 class _CrossPainter extends CustomPainter {
@@ -187,7 +223,11 @@ class _CrossPainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color.lerp(color, Colors.white, 0.45)!, color, Color.lerp(color, Colors.brown, 0.25)!],
+        colors: [
+          Color.lerp(color, Colors.white, 0.45)!,
+          color,
+          Color.lerp(color, Colors.brown, 0.25)!,
+        ],
       ).createShader(Offset.zero & s);
     final w = s.width * 0.17;
     canvas.drawShadow(
@@ -197,11 +237,17 @@ class _CrossPainter extends CustomPainter {
       false,
     );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH((s.width - w) / 2, 0, w, s.height), Radius.circular(w / 3)),
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH((s.width - w) / 2, 0, w, s.height),
+        Radius.circular(w / 3),
+      ),
       p,
     );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(0, s.height * 0.27, s.width, w), Radius.circular(w / 3)),
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, s.height * 0.27, s.width, w),
+        Radius.circular(w / 3),
+      ),
       p,
     );
   }
@@ -225,7 +271,9 @@ class DawnBackground extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            isDark ? c.surfaceWarm : Color.lerp(c.surfaceWarm, Colors.white, 0.55)!,
+            isDark
+                ? c.surfaceWarm
+                : Color.lerp(c.surfaceWarm, Colors.white, 0.55)!,
             c.background,
           ],
         ),
@@ -237,7 +285,13 @@ class DawnBackground extends StatelessWidget {
 
 /// Золотая градиентная кнопка (макет: «Далее», «Войти», «Сохранить запись»).
 class PrimaryButton extends StatelessWidget {
-  const PrimaryButton({super.key, required this.label, required this.onPressed, this.icon, this.width});
+  const PrimaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.width,
+  });
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
@@ -257,11 +311,21 @@ class PrimaryButton extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.btn),
           gradient: enabled
-              ? LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: c.goldGradient)
+              ? LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: c.goldGradient,
+                )
               : null,
           color: enabled ? null : c.chip,
           boxShadow: enabled
-              ? [BoxShadow(color: c.gold.withValues(alpha: 0.28), blurRadius: 12, offset: const Offset(0, 5))]
+              ? [
+                  BoxShadow(
+                    color: c.gold.withValues(alpha: 0.28),
+                    blurRadius: 12,
+                    offset: const Offset(0, 5),
+                  ),
+                ]
               : null,
         ),
         child: Material(
@@ -272,7 +336,13 @@ class PrimaryButton extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(label, style: context.text.labelLarge?.copyWith(color: enabled ? c.onGold : c.textMuted, fontSize: 17)),
+                Text(
+                  label,
+                  style: context.text.labelLarge?.copyWith(
+                    color: enabled ? c.onGold : c.textMuted,
+                    fontSize: 17,
+                  ),
+                ),
                 if (icon != null) ...[
                   const SizedBox(width: 10),
                   Icon(icon, size: 20, color: enabled ? c.onGold : c.textMuted),
@@ -288,7 +358,12 @@ class PrimaryButton extends StatelessWidget {
 
 /// Белая кнопка с тонкой рамкой (макет: «Продолжить с Apple»).
 class SecondaryButton extends StatelessWidget {
-  const SecondaryButton({super.key, required this.label, required this.onPressed, this.leading});
+  const SecondaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.leading,
+  });
   final String label;
   final VoidCallback? onPressed;
   final Widget? leading;
@@ -304,7 +379,9 @@ class SecondaryButton extends StatelessWidget {
           backgroundColor: c.surface,
           foregroundColor: c.text,
           side: BorderSide(color: c.border, width: 1.2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.btn)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.btn),
+          ),
           textStyle: context.text.labelLarge?.copyWith(fontSize: 15.5),
         ),
         onPressed: onPressed,
@@ -348,8 +425,18 @@ class AppCard extends StatelessWidget {
         color: gradient == null ? (color ?? c.surface) : null,
         gradient: gradient,
         borderRadius: BorderRadius.circular(radius),
-        border: elevated ? null : Border.all(color: c.border.withValues(alpha: 0.85)),
-        boxShadow: elevated ? [BoxShadow(color: c.shadow, blurRadius: 14, offset: const Offset(0, 5))] : null,
+        border: elevated
+            ? null
+            : Border.all(color: c.border.withValues(alpha: 0.85)),
+        boxShadow: elevated
+            ? [
+                BoxShadow(
+                  color: c.shadow,
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
+                ),
+              ]
+            : null,
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -371,23 +458,34 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(2, 22, 0, 12),
-        child: Row(
-          children: [
-            Expanded(child: Text(title, style: context.text.titleLarge)),
-            if (action != null)
-              GestureDetector(
-                onTap: onAction,
-                child: Text(action!, style: context.text.bodyMedium?.copyWith(color: context.colors.goldStrong, fontWeight: FontWeight.w600)),
+    padding: const EdgeInsets.fromLTRB(2, 22, 0, 12),
+    child: Row(
+      children: [
+        Expanded(child: Text(title, style: context.text.titleLarge)),
+        if (action != null)
+          GestureDetector(
+            onTap: onAction,
+            child: Text(
+              action!,
+              style: context.text.bodyMedium?.copyWith(
+                color: context.colors.goldStrong,
+                fontWeight: FontWeight.w600,
               ),
-          ],
-        ),
-      );
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// Персиковая карточка цитаты с сердечком (макет, экраны 5, 8, 13).
 class QuoteCard extends StatelessWidget {
-  const QuoteCard({super.key, required this.text, required this.reference, this.onTap});
+  const QuoteCard({
+    super.key,
+    required this.text,
+    required this.reference,
+    this.onTap,
+  });
   final String text;
   final String reference;
   final VoidCallback? onTap;
@@ -399,28 +497,37 @@ class QuoteCard extends StatelessWidget {
       elevated: true,
       color: c.surfaceWarm,
       onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(22, 18, 22, 16),
-      child: Stack(
-        clipBehavior: Clip.none,
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+      child: Column(
         children: [
-          Positioned(left: -4, top: -4, child: Icon(PhosphorIconsRegular.quotes, size: 18, color: c.gold.withValues(alpha: 0.7))),
-          Column(
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Icon(
+              PhosphorIconsRegular.quotes,
+              size: 18,
+              color: c.gold.withValues(alpha: 0.7),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '«$text»',
+            textAlign: TextAlign.center,
+            style: context.text.bodyLarge?.copyWith(
+              fontSize: 15.5,
+              height: 1.5,
+              color: c.text,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const SizedBox(height: 4),
               Text(
-                '«$text»',
-                textAlign: TextAlign.center,
-                style: context.text.bodyLarge?.copyWith(fontSize: 15.5, height: 1.5, color: c.text),
+                reference,
+                style: context.text.bodySmall?.copyWith(color: c.textMuted),
               ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(reference, style: context.text.bodySmall?.copyWith(color: c.textMuted)),
-                  const SizedBox(width: 5),
-                  Icon(PhosphorIconsRegular.heart, size: 13, color: c.gold),
-                ],
-              ),
+              const SizedBox(width: 5),
+              Icon(PhosphorIconsRegular.heart, size: 13, color: c.gold),
             ],
           ),
         ],
@@ -435,38 +542,83 @@ class Pastel {
   final List<Color> bg;
   final Color fg;
 
-  static const peach = Pastel([Color(0xFFE8F0E6), Color(0xFFD5E4D1)], Color(0xFF5B7A52));
-  static const mint = Pastel([Color(0xFFDDF2E8), Color(0xFFC2E6D4)], Color(0xFF3E9B74));
-  static const lavender = Pastel([Color(0xFFE0EEFA), Color(0xFFC8E0F5)], Color(0xFF3F84C4)); // cool mist, не purple
-  static const honey = Pastel([Color(0xFFF2EBDA), Color(0xFFE6D8B8)], Color(0xFF8B6B2E));
-  static const sky = Pastel([Color(0xFFE0EEFA), Color(0xFFC8E0F5)], Color(0xFF3F84C4));
-  static const rose = Pastel([Color(0xFFF3E4E2), Color(0xFFE6CFCB)], Color(0xFFB05A52));
-  static const sand = Pastel([Color(0xFFE8EEF3), Color(0xFFD5DEE8)], Color(0xFF6B7684));
+  static const peach = Pastel([
+    Color(0xFFE8F0E6),
+    Color(0xFFD5E4D1),
+  ], Color(0xFF5B7A52));
+  static const mint = Pastel([
+    Color(0xFFDDF2E8),
+    Color(0xFFC2E6D4),
+  ], Color(0xFF3E9B74));
+  static const lavender = Pastel([
+    Color(0xFFE0EEFA),
+    Color(0xFFC8E0F5),
+  ], Color(0xFF3F84C4)); // cool mist, не purple
+  static const honey = Pastel([
+    Color(0xFFF2EBDA),
+    Color(0xFFE6D8B8),
+  ], Color(0xFF8B6B2E));
+  static const sky = Pastel([
+    Color(0xFFE0EEFA),
+    Color(0xFFC8E0F5),
+  ], Color(0xFF3F84C4));
+  static const rose = Pastel([
+    Color(0xFFF3E4E2),
+    Color(0xFFE6CFCB),
+  ], Color(0xFFB05A52));
+  static const sand = Pastel([
+    Color(0xFFE8EEF3),
+    Color(0xFFD5DEE8),
+  ], Color(0xFF6B7684));
 }
 
 class PastelIcon extends StatelessWidget {
-  const PastelIcon(this.icon, this.pastel, {super.key, this.size = 58, this.square = false});
+  const PastelIcon(
+    this.icon,
+    this.pastel, {
+    super.key,
+    this.size = 58,
+    this.square = false,
+  });
   final IconData icon;
   final Pastel pastel;
   final double size;
   final bool square;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: square ? BoxShape.rectangle : BoxShape.circle,
-          borderRadius: square ? BorderRadius.circular(size * 0.26) : null,
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: pastel.bg),
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark
+        ? [for (final col in pastel.bg) Color.lerp(col, c.surface, 0.72)!]
+        : pastel.bg;
+    final fg = isDark ? Color.lerp(pastel.fg, Colors.white, 0.25)! : pastel.fg;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: square ? BoxShape.rectangle : BoxShape.circle,
+        borderRadius: square ? BorderRadius.circular(size * 0.26) : null,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: bg,
         ),
-        child: Icon(icon, color: pastel.fg, size: size * 0.46),
-      );
+      ),
+      child: Icon(icon, color: fg, size: size * 0.46),
+    );
+  }
 }
 
 /// Круглая иконка с подписью — быстрые действия (макет, экран 5).
 class ActionTile extends StatelessWidget {
-  const ActionTile({super.key, required this.icon, required this.label, required this.pastel, this.onTap});
+  const ActionTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.pastel,
+    this.onTap,
+  });
   final IconData icon;
   final String label;
   final Pastel pastel;
@@ -474,19 +626,25 @@ class ActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            children: [
-              PastelIcon(icon, pastel, size: 62),
-              const SizedBox(height: 8),
-              Text(label, style: context.text.bodySmall?.copyWith(fontWeight: FontWeight.w500), textAlign: TextAlign.center),
-            ],
+    borderRadius: BorderRadius.circular(16),
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        children: [
+          PastelIcon(icon, pastel, size: 62),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            style: context.text.bodySmall?.copyWith(
+              fontWeight: FontWeight.w500,
+            ),
+            textAlign: TextAlign.center,
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }
 
 class ListRowCard extends StatelessWidget {
@@ -523,12 +681,22 @@ class ListRowCard extends StatelessWidget {
                   Text(title, style: context.text.titleMedium),
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
-                    Text(subtitle!, style: context.text.bodySmall?.copyWith(color: c.textMuted, fontSize: 13)),
+                    Text(
+                      subtitle!,
+                      style: context.text.bodySmall?.copyWith(
+                        color: c.textMuted,
+                        fontSize: 13,
+                      ),
+                    ),
                   ],
                 ],
               ),
             ),
-            trailing ?? Icon(PhosphorIconsRegular.caretRight, color: c.textMuted.withValues(alpha: 0.7)),
+            trailing ??
+                Icon(
+                  PhosphorIconsRegular.caretRight,
+                  color: c.textMuted.withValues(alpha: 0.7),
+                ),
           ],
         ),
       ),
@@ -538,7 +706,16 @@ class ListRowCard extends StatelessWidget {
 
 /// Строка настроек: линейная иконка, название, значение, шеврон (макет, экраны 12, 15).
 class SettingsTile extends StatelessWidget {
-  const SettingsTile({super.key, required this.icon, required this.title, this.value, this.subtitle, this.onTap, this.iconColor, this.trailing});
+  const SettingsTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.value,
+    this.subtitle,
+    this.onTap,
+    this.iconColor,
+    this.trailing,
+  });
   final IconData icon;
   final String title;
   final String? value;
@@ -553,14 +730,29 @@ class SettingsTile extends StatelessWidget {
     return ListRowCard(
       onTap: onTap,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      leading: Icon(icon, size: 23, color: iconColor ?? c.text.withValues(alpha: 0.8)),
+      leading: Icon(
+        icon,
+        size: 23,
+        color: iconColor ?? c.text.withValues(alpha: 0.8),
+      ),
       title: title,
       subtitle: subtitle,
-      trailing: trailing ??
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            if (value != null) Text(value!, style: context.text.bodyMedium?.copyWith(color: c.textMuted)),
-            Icon(PhosphorIconsRegular.caretRight, color: c.textMuted.withValues(alpha: 0.7)),
-          ]),
+      trailing:
+          trailing ??
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (value != null)
+                Text(
+                  value!,
+                  style: context.text.bodyMedium?.copyWith(color: c.textMuted),
+                ),
+              Icon(
+                PhosphorIconsRegular.caretRight,
+                color: c.textMuted.withValues(alpha: 0.7),
+              ),
+            ],
+          ),
     );
   }
 }
@@ -577,7 +769,10 @@ class IconBadge extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: t.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(size / 3.2)),
+      decoration: BoxDecoration(
+        color: t.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(size / 3.2),
+      ),
       child: Icon(icon, color: t, size: size * 0.52),
     );
   }
@@ -590,25 +785,35 @@ class GroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppCard(
-        padding: EdgeInsets.zero,
-        elevated: false,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          child: Column(
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) Divider(indent: 16, endIndent: 16, color: context.colors.border.withValues(alpha: 0.8)),
-                children[i],
-              ],
-            ],
-          ),
-        ),
-      );
+    padding: EdgeInsets.zero,
+    elevated: false,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              Divider(
+                indent: 16,
+                endIndent: 16,
+                color: context.colors.border.withValues(alpha: 0.8),
+              ),
+            children[i],
+          ],
+        ],
+      ),
+    ),
+  );
 }
 
-/// Текстовые сегменты с подчёркиванием (без stadium-пилюль).
+/// Сегментные вкладки в виде аккуратных пилюль (pills).
 class SegmentedTabs extends StatelessWidget {
-  const SegmentedTabs({super.key, required this.labels, required this.index, required this.onChanged});
+  const SegmentedTabs({
+    super.key,
+    required this.labels,
+    required this.index,
+    required this.onChanged,
+  });
   final List<String> labels;
   final int index;
   final ValueChanged<int> onChanged;
@@ -623,25 +828,33 @@ class SegmentedTabs extends StatelessWidget {
         children: [
           for (var i = 0; i < labels.length; i++)
             Padding(
-              padding: const EdgeInsets.only(right: 18),
+              padding: EdgeInsets.only(right: i == labels.length - 1 ? 0 : 8),
               child: GestureDetector(
                 onTap: () => onChanged(i),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.only(bottom: 8),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: i == index ? c.goldStrong : Colors.transparent,
-                        width: 2,
-                      ),
+                    color: i == index
+                        ? c.gold.withValues(alpha: 0.2)
+                        : c.surface,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: i == index ? c.goldStrong : c.border,
+                      width: i == index ? 1.2 : 1,
                     ),
                   ),
                   child: Text(
                     labels[i],
                     style: context.text.bodyMedium?.copyWith(
-                      color: i == index ? c.text : c.textMuted,
-                      fontWeight: i == index ? FontWeight.w700 : FontWeight.w500,
+                      color: i == index ? c.goldStrong : c.textMuted,
+                      fontWeight: i == index
+                          ? FontWeight.w600
+                          : FontWeight.w500,
                     ),
                   ),
                 ),
@@ -655,7 +868,14 @@ class SegmentedTabs extends StatelessWidget {
 
 /// Поле поиска на бежевом фоне (макет, экран 6).
 class SearchField extends StatelessWidget {
-  const SearchField({super.key, required this.hint, this.controller, this.onSubmitted, this.onChanged, this.suffixIcon});
+  const SearchField({
+    super.key,
+    required this.hint,
+    this.controller,
+    this.onSubmitted,
+    this.onChanged,
+    this.suffixIcon,
+  });
   final String hint;
   final TextEditingController? controller;
   final ValueChanged<String>? onSubmitted;
@@ -673,9 +893,15 @@ class SearchField extends StatelessWidget {
       decoration: InputDecoration(
         hintText: hint,
         fillColor: c.chip,
-        prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass, color: c.textMuted),
+        prefixIcon: Icon(
+          PhosphorIconsRegular.magnifyingGlass,
+          color: c.textMuted,
+        ),
         suffixIcon: suffixIcon,
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
       ),
     );
@@ -697,7 +923,10 @@ class AiBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: context.text.bodySmall?.copyWith(color: c.goldStrong, fontWeight: FontWeight.w600),
+        style: context.text.bodySmall?.copyWith(
+          color: c.goldStrong,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -705,7 +934,13 @@ class AiBadge extends StatelessWidget {
 
 /// Пастельный чип категории (макет, экран 8).
 class PastelChip extends StatelessWidget {
-  const PastelChip({super.key, required this.label, required this.icon, required this.pastel, this.onTap});
+  const PastelChip({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.pastel,
+    this.onTap,
+  });
   final String label;
   final IconData icon;
   final Pastel pastel;
@@ -713,28 +948,40 @@ class PastelChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: pastel.bg.first.withValues(alpha: 0.75),
-        shape: const StadiumBorder(),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 16, 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 18, color: pastel.fg),
-                const SizedBox(width: 8),
-                Text(label, style: context.text.bodyMedium?.copyWith(color: Color.lerp(pastel.fg, Colors.black, 0.35), fontWeight: FontWeight.w500)),
-              ],
+    color: pastel.bg.first.withValues(alpha: 0.75),
+    shape: const StadiumBorder(),
+    child: InkWell(
+      customBorder: const StadiumBorder(),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 16, 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: pastel.fg),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: context.text.bodyMedium?.copyWith(
+                color: Color.lerp(pastel.fg, Colors.black, 0.35),
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class SoftChip extends StatelessWidget {
-  const SoftChip({super.key, required this.label, this.icon, this.onTap, this.selected = false});
+  const SoftChip({
+    super.key,
+    required this.label,
+    this.icon,
+    this.onTap,
+    this.selected = false,
+  });
   final String label;
   final IconData? icon;
   final VoidCallback? onTap;
@@ -746,7 +993,13 @@ class SoftChip extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.md),
-        gradient: selected ? LinearGradient(colors: c.goldGradient, begin: Alignment.topCenter, end: Alignment.bottomCenter) : null,
+        gradient: selected
+            ? LinearGradient(
+                colors: c.goldGradient,
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              )
+            : null,
         color: selected ? null : c.chip,
         border: selected ? null : Border.all(color: c.border),
       ),
@@ -760,8 +1013,19 @@ class SoftChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (icon != null) ...[Icon(icon, size: 18, color: selected ? c.onGold : c.gold), const SizedBox(width: 7)],
-                Flexible(child: Text(label, style: context.text.bodyMedium?.copyWith(color: selected ? c.onGold : c.text, fontWeight: FontWeight.w500))),
+                if (icon != null) ...[
+                  Icon(icon, size: 18, color: selected ? c.onGold : c.gold),
+                  const SizedBox(width: 7),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    style: context.text.bodyMedium?.copyWith(
+                      color: selected ? c.onGold : c.text,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -773,11 +1037,21 @@ class SoftChip extends StatelessWidget {
 
 /// Поле ввода AI с микрофоном и постоянной подписью (раздел 7 ТЗ).
 class ChatInput extends StatelessWidget {
-  const ChatInput({super.key, required this.controller, required this.onSend, this.hint = 'Задайте вопрос о вере…', this.onMic});
+  const ChatInput({
+    super.key,
+    required this.controller,
+    required this.onSend,
+    this.hint = 'Задайте вопрос о вере…',
+    this.onMic,
+    this.isGenerating = false,
+    this.onStop,
+  });
   final TextEditingController controller;
   final VoidCallback onSend;
   final VoidCallback? onMic;
   final String hint;
+  final bool isGenerating;
+  final VoidCallback? onStop;
 
   @override
   Widget build(BuildContext context) {
@@ -798,35 +1072,64 @@ class ChatInput extends StatelessWidget {
                   minLines: 1,
                   maxLines: 4,
                   textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => onSend(),
+                  onSubmitted: (_) {
+                    if (!isGenerating) onSend();
+                  },
                   decoration: InputDecoration(
                     hintText: hint,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.btn), borderSide: BorderSide.none),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.btn), borderSide: BorderSide.none),
-                    suffixIcon: IconButton(
-                      tooltip: 'Сказать голосом',
-                      icon: Icon(PhosphorIconsRegular.microphone, color: c.goldStrong),
-                      onPressed: onMic,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.btn),
+                      borderSide: BorderSide.none,
                     ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.btn),
+                      borderSide: BorderSide.none,
+                    ),
+                    suffixIcon: isGenerating
+                        ? null
+                        : IconButton(
+                            tooltip: 'Сказать голосом',
+                            icon: Icon(
+                              PhosphorIconsRegular.microphone,
+                              color: c.goldStrong,
+                            ),
+                            onPressed: onMic,
+                          ),
                   ),
                 ),
               ),
             ),
             const SizedBox(width: 10),
             GestureDetector(
-              onTap: onSend,
+              onTap: isGenerating ? onStop : onSend,
               child: Semantics(
                 button: true,
-                label: 'Отправить',
+                label: isGenerating ? 'Остановить' : 'Отправить',
                 child: Container(
                   width: 50,
                   height: 50,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(colors: c.goldGradient, begin: Alignment.topCenter, end: Alignment.bottomCenter),
-                    boxShadow: [BoxShadow(color: c.gold.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))],
+                    gradient: LinearGradient(
+                      colors: c.goldGradient,
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: c.gold.withValues(alpha: 0.35),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
-                  child: Icon(PhosphorIconsRegular.arrowUp, color: c.onGold),
+                  child: Icon(
+                    isGenerating
+                        ? PhosphorIconsFill.stop
+                        : PhosphorIconsRegular.arrowUp,
+                    color: c.onGold,
+                    size: isGenerating ? 20 : 24,
+                  ),
                 ),
               ),
             ),
@@ -835,7 +1138,10 @@ class ChatInput extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           'Я AI-помощник, не священник и не заменяю священнослужителя',
-          style: context.text.bodySmall?.copyWith(color: c.textMuted, fontSize: 11.5),
+          style: context.text.bodySmall?.copyWith(
+            color: c.textMuted,
+            fontSize: 11.5,
+          ),
           textAlign: TextAlign.center,
         ),
       ],
@@ -845,7 +1151,14 @@ class ChatInput extends StatelessWidget {
 
 /// Фото из assets/images (Unsplash, см. CREDITS.md).
 class Photo extends StatelessWidget {
-  const Photo(this.name, {super.key, this.radius = 16, this.width, this.height, this.alignment = Alignment.center});
+  const Photo(
+    this.name, {
+    super.key,
+    this.radius = 16,
+    this.width,
+    this.height,
+    this.alignment = Alignment.center,
+  });
   final String name;
   final double radius;
   final double? width;
@@ -854,14 +1167,14 @@ class Photo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: Image.asset(
-          'assets/images/$name.jpg',
-          width: width,
-          height: height,
-          fit: BoxFit.cover,
-          alignment: alignment,
-          filterQuality: FilterQuality.medium,
-        ),
-      );
+    borderRadius: BorderRadius.circular(radius),
+    child: Image.asset(
+      'assets/images/$name.jpg',
+      width: width,
+      height: height,
+      fit: BoxFit.cover,
+      alignment: alignment,
+      filterQuality: FilterQuality.medium,
+    ),
+  );
 }

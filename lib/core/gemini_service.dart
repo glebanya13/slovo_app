@@ -7,7 +7,10 @@ import 'package:http/http.dart' as http;
 import '../state/app_state.dart';
 import 'api_proxy.dart';
 
-const _model = String.fromEnvironment('GEMINI_MODEL', defaultValue: 'gemini-2.5-flash');
+const _model = String.fromEnvironment(
+  'GEMINI_MODEL',
+  defaultValue: 'gemini-2.5-flash',
+);
 
 class ChatTurn {
   const ChatTurn({required this.fromUser, required this.text});
@@ -61,13 +64,21 @@ class GeminiService {
   bool get isConfigured => useLocalAiKeys || hasApiProxy;
 
   /// Потоковый ответ: выдаёт текст по кусочкам.
-  Stream<String> streamReply({required List<ChatTurn> history, required Tradition tradition}) async* {
+  Stream<String> streamReply({
+    required List<ChatTurn> history,
+    required Tradition tradition,
+    String language = 'ru',
+  }) async* {
     if (!isConfigured) {
       throw GeminiException('AI временно недоступен');
     }
     // Прокси приоритетнее: так релиз и debug с API_PROXY_BASE не тащат ключи в сеть с устройства.
     if (hasApiProxy) {
-      yield* _streamProxy(history: history, tradition: tradition);
+      yield* _streamProxy(
+        history: history,
+        tradition: tradition,
+        language: language,
+      );
     } else if (useLocalAiKeys) {
       yield* _streamDirect(history: history, tradition: tradition);
     } else {
@@ -75,73 +86,113 @@ class GeminiService {
     }
   }
 
-  Map<String, Object?> _body({required List<ChatTurn> history, required Tradition tradition}) => {
-        'systemInstruction': {
+  Map<String, Object?> _body({
+    required List<ChatTurn> history,
+    required Tradition tradition,
+  }) => {
+    'systemInstruction': {
+      'parts': [
+        {'text': systemPrompt(tradition)},
+      ],
+    },
+    'contents': [
+      for (final t in history)
+        {
+          'role': t.fromUser ? 'user' : 'model',
           'parts': [
-            {'text': systemPrompt(tradition)},
+            {'text': t.text},
           ],
         },
-        'contents': [
-          for (final t in history)
-            {
-              'role': t.fromUser ? 'user' : 'model',
-              'parts': [
-                {'text': t.text},
-              ],
-            },
-        ],
-        'generationConfig': {
-          'temperature': 0.6,
-          'maxOutputTokens': 2400,
-          'thinkingConfig': {'thinkingBudget': 0},
-        },
-        'model': _model,
-      };
+    ],
+    'generationConfig': {
+      'temperature': 0.6,
+      'maxOutputTokens': 2400,
+      'thinkingConfig': {'thinkingBudget': 0},
+    },
+    'model': _model,
+  };
 
-  Stream<String> _streamDirect({required List<ChatTurn> history, required Tradition tradition}) async* {
+  Stream<String> _streamDirect({
+    required List<ChatTurn> history,
+    required Tradition tradition,
+  }) async* {
     final uri = Uri.parse(
       'https://generativelanguage.googleapis.com/v1beta/models/$_model:streamGenerateContent?alt=sse',
     );
-    final payload = Map<String, Object?>.from(_body(history: history, tradition: tradition))..remove('model');
+    final payload = Map<String, Object?>.from(
+      _body(history: history, tradition: tradition),
+    )..remove('model');
     final request = http.Request('POST', uri)
-      ..headers.addAll({'Content-Type': 'application/json', 'x-goog-api-key': geminiApiKeyLocal})
+      ..headers.addAll({
+        'Content-Type': 'application/json',
+        'x-goog-api-key': geminiApiKeyLocal,
+      })
       ..body = jsonEncode(payload);
 
     yield* _parseSse(await _send(request));
   }
 
-  Stream<String> _streamProxy({required List<ChatTurn> history, required Tradition tradition}) async* {
+  Stream<String> _streamProxy({
+    required List<ChatTurn> history,
+    required Tradition tradition,
+    required String language,
+  }) async* {
     final token = await firebaseIdToken();
+    final payload = {
+      'tradition': tradition.name,
+      'language': language == 'en' ? 'en' : 'ru',
+      'contents': [
+        for (final t in history)
+          {
+            'role': t.fromUser ? 'user' : 'model',
+            'parts': [
+              {'text': t.text},
+            ],
+          },
+      ],
+      'generationConfig': {'temperature': 0.6, 'maxOutputTokens': 2400},
+      'model': _model,
+    };
     final request = http.Request('POST', proxyEndpoint('geminiStream'))
       ..headers.addAll({
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $token',
         'Accept': 'text/event-stream',
       })
-      ..body = jsonEncode(_body(history: history, tradition: tradition));
+      ..body = jsonEncode(payload);
 
     yield* _parseSse(await _send(request));
   }
 
   Future<http.StreamedResponse> _send(http.Request request) async {
     try {
-      final response = await _client.send(request).timeout(const Duration(seconds: 45));
+      final response = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 45));
       if (response.statusCode != 200) {
         final body = await response.stream.bytesToString();
         String? message;
         try {
           message = (jsonDecode(body) as Map)['error']?['message'] as String?;
         } catch (_) {}
+        final retrySec = int.tryParse(response.headers['retry-after'] ?? '');
         throw GeminiException(switch (response.statusCode) {
           401 || 403 => 'Войдите в аккаунт, чтобы пользоваться AI',
-          429 => 'Слишком много вопросов подряд. Попробуйте через минуту',
-          400 when (message ?? '').contains('location') => 'AI недоступен в вашем регионе',
-          _ => 'Сейчас AI временно недоступен. Вы можете продолжить чтение молитв и Библии.',
+          429 =>
+            retrySec != null && retrySec > 0 && retrySec < 120
+                ? 'Слишком много вопросов подряд. Попробуйте через $retrySec с'
+                : 'Слишком много вопросов подряд. Попробуйте позже',
+          400 when (message ?? '').contains('location') =>
+            'AI недоступен в вашем регионе',
+          _ =>
+            'Сейчас AI временно недоступен. Вы можете продолжить чтение молитв и Библии.',
         });
       }
       return response;
     } on TimeoutException {
-      throw GeminiException('Сейчас AI временно недоступен. Вы можете продолжить чтение молитв и Библии.');
+      throw GeminiException(
+        'Сейчас AI временно недоступен. Вы можете продолжить чтение молитв и Библии.',
+      );
     } on GeminiException {
       rethrow;
     } catch (_) {
@@ -150,19 +201,24 @@ class GeminiService {
   }
 
   Stream<String> _parseSse(http.StreamedResponse response) async* {
-    await for (final line in response.stream
-        .transform(utf8.decoder)
-        .transform(const LineSplitter())
-        .timeout(const Duration(seconds: 30))) {
+    await for (final line
+        in response.stream
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())
+            .timeout(const Duration(seconds: 30))) {
       if (!line.startsWith('data:')) continue;
       final data = line.substring(5).trim();
       if (data.isEmpty || data == '[DONE]') continue;
       try {
         final json = jsonDecode(data) as Map<String, dynamic>;
-        final parts = (json['candidates'] as List?)?.firstOrNull?['content']?['parts'] as List?;
+        final parts =
+            (json['candidates'] as List?)?.firstOrNull?['content']?['parts']
+                as List?;
         for (final p in parts ?? const []) {
           final text = (p as Map)['text'] as String?;
-          if (text != null && text.isNotEmpty && p['thought'] != true) yield text;
+          if (text != null && text.isNotEmpty && p['thought'] != true) {
+            yield text;
+          }
         }
       } catch (_) {
         // Пропускаем неполные или служебные чанки.

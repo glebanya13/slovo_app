@@ -18,11 +18,21 @@ class SplashScreen extends ConsumerStatefulWidget {
   ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends ConsumerState<SplashScreen>
+    with SingleTickerProviderStateMixin {
   Timer? _timer;
-  late final AnimationController _enter = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
-  late final Animation<double> _fade = CurvedAnimation(parent: _enter, curve: Curves.easeOutCubic);
-  late final Animation<Offset> _rise = Tween(begin: const Offset(0, 0.06), end: Offset.zero).animate(_fade);
+  late final AnimationController _enter = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+  late final Animation<double> _fade = CurvedAnimation(
+    parent: _enter,
+    curve: Curves.easeOutCubic,
+  );
+  late final Animation<Offset> _rise = Tween(
+    begin: const Offset(0, 0.06),
+    end: Offset.zero,
+  ).animate(_fade);
 
   @override
   void initState() {
@@ -92,7 +102,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
                   stops: [0, 0.18],
                 ).createShader(r),
                 blendMode: BlendMode.dstIn,
-                child: const Photo('splash_landscape', radius: 0, alignment: Alignment.topCenter),
+                child: const Photo(
+                  'splash_landscape',
+                  radius: 0,
+                  alignment: Alignment.topCenter,
+                ),
               ),
             ),
             const Positioned(
@@ -120,18 +134,31 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
                       SizedBox(height: h * 0.1),
                       CrossMark(size: 76, color: c.gold),
                       const SizedBox(height: 22),
-                      Text(AppBrand.name, style: t.displaySmall?.copyWith(fontSize: 44, color: c.text)),
+                      Text(
+                        AppBrand.name,
+                        style: t.displaySmall?.copyWith(
+                          fontSize: 44,
+                          color: c.text,
+                        ),
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         'Библия, молитвы и спокойные\nответы на вопросы веры.',
                         textAlign: TextAlign.center,
-                        style: t.bodyLarge?.copyWith(fontSize: 17, color: c.textMuted, height: 1.5),
+                        style: t.bodyLarge?.copyWith(
+                          fontSize: 17,
+                          color: c.textMuted,
+                          height: 1.5,
+                        ),
                       ),
                       const Spacer(),
                       Text(
                         'Путь к лучшему дню начинается здесь',
                         textAlign: TextAlign.center,
-                        style: t.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.92), height: 1.45),
+                        style: t.bodyMedium?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.92),
+                          height: 1.45,
+                        ),
                       ),
                       const SizedBox(height: 10),
                       CrossMark(size: 18, color: c.gold),

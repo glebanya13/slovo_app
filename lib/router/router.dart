@@ -56,49 +56,96 @@ final routerProvider = Provider<GoRouter>((ref) {
       final unlocked = ref.read(appUnlockedProvider);
       final open = loc.startsWith('/onboarding') || loc.startsWith('/auth');
       if (!session.onboarded && !open) return '/onboarding';
-      if (session.onboarded && session.appLock && !unlocked && loc != '/lock') return '/lock';
+      if (session.onboarded && session.appLock && !unlocked && loc != '/lock') {
+        return '/lock';
+      }
       if (loc == '/lock' && (!session.appLock || unlocked)) return '/today';
       return null;
     },
     routes: [
       GoRoute(path: '/', builder: (_, _) => const SplashScreen()), // ONB-01
-      GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()), // ONB-02..06
-      GoRoute(path: '/auth', builder: (_, s) => AuthScreen(initialSignIn: s.uri.queryParameters['signIn'] == '1')), // AUTH-01
+      GoRoute(
+        path: '/onboarding',
+        builder: (_, _) => const OnboardingScreen(),
+      ), // ONB-02..06
+      GoRoute(
+        path: '/auth',
+        builder: (_, s) =>
+            AuthScreen(initialSignIn: s.uri.queryParameters['signIn'] == '1'),
+      ), // AUTH-01
       GoRoute(path: '/lock', builder: (_, _) => const LockScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => AppShell(shell: shell),
         branches: [
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/today', builder: (_, _) => const TodayScreen()), // HOME-01
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: '/bible', // BIB-01
-              builder: (_, _) => const BibleScreen(),
-              routes: [
-                GoRoute(path: ':book', builder: (_, s) => ChaptersScreen(bookId: s.pathParameters['book']!)), // BIB-02
-              ],
-            ),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/prayer', builder: (_, _) => const PrayerScreen()), // PR-01
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/ask', builder: (_, _) => const AskScreen()), // AI-01
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: '/more', // MORE-01
-              builder: (_, _) => const MoreScreen(),
-              routes: [
-                GoRoute(path: 'journal', builder: (_, _) => const JournalScreen()), // JRN-01
-                GoRoute(path: 'history', builder: (_, _) => const HistoryScreen()), // HIST-01
-                GoRoute(path: 'settings', builder: (_, _) => const SettingsScreen()), // SET-01
-                GoRoute(path: 'about', builder: (_, _) => const AboutScreen()),
-                GoRoute(path: 'support', builder: (_, _) => const SupportScreen()),
-              ],
-            ),
-          ]),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/today',
+                builder: (_, _) => const TodayScreen(),
+              ), // HOME-01
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/bible', // BIB-01
+                builder: (_, _) => const BibleScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':book',
+                    builder: (_, s) =>
+                        ChaptersScreen(bookId: s.pathParameters['book']!),
+                  ), // BIB-02
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/prayer',
+                builder: (_, _) => const PrayerScreen(),
+              ), // PR-01
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/ask',
+                builder: (_, _) => const AskScreen(),
+              ), // AI-01
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/more', // MORE-01
+                builder: (_, _) => const MoreScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'journal',
+                    builder: (_, _) => const JournalScreen(),
+                  ), // JRN-01
+                  GoRoute(
+                    path: 'history',
+                    builder: (_, _) => const HistoryScreen(),
+                  ), // HIST-01
+                  GoRoute(
+                    path: 'settings',
+                    builder: (_, _) => const SettingsScreen(),
+                  ), // SET-01
+                  GoRoute(
+                    path: 'about',
+                    builder: (_, _) => const AboutScreen(),
+                  ),
+                  GoRoute(
+                    path: 'support',
+                    builder: (_, _) => const SupportScreen(),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ],
       ),
       // Полноэкранные маршруты поверх таббара.
@@ -124,15 +171,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         parentNavigatorKey: _rootKey,
         path: '/chat', // AI-02
-        builder: (_, s) => ChatScreen(initialQuestion: s.uri.queryParameters['q']),
+        builder: (_, s) =>
+            ChatScreen(initialQuestion: s.uri.queryParameters['q']),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,
         path: '/confession', // CONF-01
         builder: (_, _) => const ConfessionIntroScreen(),
         routes: [
-          GoRoute(path: 'examine', builder: (_, _) => const ExamineScreen()), // CONF-02
-          GoRoute(path: 'list', builder: (_, _) => const ConfessionListScreen()), // CONF-05
+          GoRoute(
+            path: 'examine',
+            builder: (_, _) => const ExamineScreen(),
+          ), // CONF-02
+          GoRoute(
+            path: 'list',
+            builder: (_, _) => const ConfessionListScreen(),
+          ), // CONF-05
         ],
       ),
       GoRoute(
@@ -143,7 +197,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         parentNavigatorKey: _rootKey,
         path: '/journal-entry', // JRN-02
-        pageBuilder: (_, _) => const MaterialPage(fullscreenDialog: true, child: JournalEntryScreen()),
+        pageBuilder: (_, _) => const MaterialPage(
+          fullscreenDialog: true,
+          child: JournalEntryScreen(),
+        ),
       ),
       GoRoute(
         parentNavigatorKey: _rootKey,

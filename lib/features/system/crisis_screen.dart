@@ -46,7 +46,10 @@ class CrisisScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(name, style: t.titleMedium),
-                        Text(phone, style: t.titleLarge?.copyWith(color: c.danger)),
+                        Text(
+                          phone,
+                          style: t.titleLarge?.copyWith(color: c.danger),
+                        ),
                       ],
                     ),
                   ),
@@ -72,8 +75,10 @@ class CrisisScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Text('При необходимости обратитесь в местную службу экстренной помощи вашей страны.',
-              style: t.bodySmall?.copyWith(color: c.textMuted)),
+          Text(
+            'При необходимости обратитесь в местную службу экстренной помощи вашей страны.',
+            style: t.bodySmall?.copyWith(color: c.textMuted),
+          ),
         ],
       ),
     );

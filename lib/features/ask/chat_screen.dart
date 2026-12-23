@@ -29,11 +29,9 @@ class _Msg {
   String text;
   DateTime at;
 
-  final List<String> sources = const [];
   bool done = false;
   bool failed = false;
   bool streaming = false;
-  int? rating;
 
   StoredChatMessage toStored() =>
       StoredChatMessage(fromUser: fromUser, text: text, at: at, failed: failed);
@@ -63,6 +61,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   StreamSubscription<String>? _sub;
   SmoothStreamBuffer? _reveal;
   var _restored = false;
+  var _sending = false;
 
   @override
   void initState() {
@@ -106,8 +105,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _send(String q) async {
     q = q.trim();
-    if (q.isEmpty || _sub != null || _reveal != null) return;
-    if (!await ensureAiConsent(context, ref)) return;
+    if (q.isEmpty || _sending || _sub != null || _reveal != null) return;
+    _sending = true;
+    try {
+      if (!await ensureAiConsent(context, ref)) return;
+    } finally {
+      _sending = false;
+    }
     if (!mounted) return;
     _input.clear();
     if (_crisisWords.any(q.toLowerCase().contains)) {
@@ -115,9 +119,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       return;
     }
     final session = ref.read(sessionProvider);
-    final tradition = session.specialDataConsent
-        ? session.tradition
-        : Tradition.undecided;
+    final tradition = session.tradition;
     final online = ref.read(isOnlineProvider);
     final cached = ref.read(aiCacheProvider.notifier).get(q, tradition);
 
@@ -150,12 +152,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       return;
     }
 
-    final history = [
+    final fullHistory = [
       for (final m in _msgs)
         if (!m.failed && m.text.isNotEmpty)
           ChatTurn(fromUser: m.fromUser, text: m.text),
       ChatTurn(fromUser: true, text: q),
     ];
+    // Держим окно контекста в пределах лимита прокси (40 элементов), чтобы длинный чат не падал с 400.
+    const maxContextTurns = 24;
+    final history = fullHistory.length > maxContextTurns
+        ? fullHistory.sublist(fullHistory.length - maxContextTurns)
+        : fullHistory;
     final ai = _Msg.ai()..streaming = true;
     setState(() => _msgs.addAll([_Msg.user(q), ai]));
     _persist();
@@ -164,7 +171,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       onUpdate: () {
         if (!mounted) return;
         setState(() => ai.text = _reveal!.visible);
-        _scrollDown();
+        _scrollDown(force: false);
       },
       onCaughtUp: () {
         if (!mounted) return;
@@ -180,13 +187,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               .put(question: q, answer: ai.text, tradition: tradition);
         }
         _persist();
-        _scrollDown();
+        _scrollDown(force: false);
       },
     );
 
     final stream = ref
         .read(geminiServiceProvider)
-        .streamReply(history: history, tradition: tradition);
+        .streamReply(
+          history: history,
+          tradition: tradition,
+          language: session.localeCode,
+        );
     _sub = stream.listen(
       (chunk) => _reveal?.add(chunk),
       onError: (Object e) {
@@ -215,15 +226,61 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
-  void _scrollDown() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (_scroll.hasClients) {
-      _scroll.animateTo(
-        _scroll.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-      );
+  void _scrollDown({bool force = true}) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_scroll.hasClients) return;
+        final pos = _scroll.position;
+        if (!force && (pos.maxScrollExtent - pos.pixels) > 120) return;
+        _scroll.animateTo(
+          pos.maxScrollExtent,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+        );
+      });
+
+  void _stop() {
+    if (_sub == null && _reveal == null) return;
+    _sub?.cancel();
+    _sub = null;
+    final reveal = _reveal;
+    _reveal = null;
+    final partial = reveal?.visible ?? '';
+    reveal?.dispose();
+    if (!mounted) return;
+    setState(() {
+      for (var i = _msgs.length - 1; i >= 0; i--) {
+        if (_msgs[i].streaming) {
+          _msgs[i].streaming = false;
+          _msgs[i].done = true;
+          if (partial.isNotEmpty) _msgs[i].text = partial;
+          break;
+        }
+      }
+    });
+    _persist();
+  }
+
+  void _retryFailed(int index) {
+    if (_sub != null || _reveal != null) return;
+    String? prevQuestion;
+    for (var i = index - 1; i >= 0; i--) {
+      if (_msgs[i].fromUser && _msgs[i].text.trim().isNotEmpty) {
+        prevQuestion = _msgs[i].text;
+        break;
+      }
     }
-  });
+    if (prevQuestion == null) return;
+    setState(() {
+      _msgs.removeAt(index);
+      if (index - 1 >= 0 &&
+          _msgs[index - 1].fromUser &&
+          _msgs[index - 1].text == prevQuestion) {
+        _msgs.removeAt(index - 1);
+      }
+    });
+    _persist();
+    _send(prevQuestion);
+  }
 
   Future<void> _clearHistory() async {
     final ok = await showBrandConfirm(
@@ -240,6 +297,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _sub = null;
     setState(() => _msgs.clear());
     ref.read(chatHistoryProvider.notifier).clear();
+    ref.read(aiCacheProvider.notifier).clear();
   }
 
   @override
@@ -343,12 +401,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       itemCount: _msgs.length,
                       itemBuilder: (context, i) {
                         final m = _msgs[i];
+                        final isLast = i == _msgs.length - 1;
                         return m.fromUser
                             ? _UserBubble(m.text)
                             : _AiBubble(
                                 msg: m,
+                                isLast: isLast,
                                 onFollowUp: _send,
-                                onRate: (r) => setState(() => m.rating = r),
+                                onRetry: m.failed
+                                    ? () => _retryFailed(i)
+                                    : null,
+                                onCopy: () => copyText(context, m.text),
                                 onSpeak: () => showListenSheet(
                                   context,
                                   ref,
@@ -376,9 +439,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
               child: ChatInput(
                 controller: _input,
+                isGenerating: _sub != null || _reveal != null,
+                onStop: _stop,
                 onSend: () => _send(_input.text),
                 onMic: () async {
                   if (await dictateInto(context, _input) && mounted) {
@@ -449,38 +514,59 @@ class _UserBubble extends StatelessWidget {
 class _AiBubble extends StatelessWidget {
   const _AiBubble({
     required this.msg,
+    required this.isLast,
     required this.onFollowUp,
-    required this.onRate,
+    required this.onCopy,
     required this.onSpeak,
     required this.onSave,
+    this.onRetry,
   });
   final _Msg msg;
+  final bool isLast;
   final ValueChanged<String> onFollowUp;
-  final ValueChanged<int> onRate;
+  final VoidCallback onCopy;
   final VoidCallback onSpeak;
   final VoidCallback onSave;
+  final VoidCallback? onRetry;
 
   List<(String, String)> _followUpsFor(String text, List<BibleRef> refs) {
     final lower = text.toLowerCase();
-    final isPrayer = lower.contains('аминь') || lower.contains('господи') && lower.contains('молитв');
+    final isPrayer =
+        lower.contains('аминь') ||
+        (lower.contains('господи') && lower.contains('молитв'));
     if (isPrayer) {
       return const [
         ('Ещё молитвы', 'Предложи ещё 2–3 другие молитвы по этой же теме.'),
-        ('Цитаты из Библии', 'Какие места из Священного Писания поддерживают эту молитву? Приведи 2–3 ссылки.'),
-        ('Объясни смысл', 'Кратко объясни смысл и духовное значение этой молитвы.'),
+        (
+          'Цитаты из Библии',
+          'Какие места из Священного Писания поддерживают эту молитву? Приведи 2–3 ссылки.',
+        ),
+        (
+          'Объясни смысл',
+          'Кратко объясни смысл и духовное значение этой молитвы.',
+        ),
       ];
     }
     if (refs.isNotEmpty) {
       return const [
         ('Объясни проще', 'Объясни этот ответ ещё проще, короткими словами.'),
-        ('По Катехизису', 'Что об этом говорится в Катехизисе и учении Церкви?'),
+        (
+          'По Катехизису',
+          'Что об этом говорится в Катехизисе и учении Церкви?',
+        ),
         ('Молитва по теме', 'Составь короткую личную молитву по этой теме.'),
       ];
     }
     return const [
-      ('Цитаты из Библии', 'Какие цитаты из Библии относятся к этому вопросу? Приведи 2–3 точных места.'),
+      (
+        'Цитаты из Библии',
+        'Какие цитаты из Библии относятся к этому вопросу? Приведи 2–3 точных места.',
+      ),
       ('Объясни проще', 'Объясни это проще и нагляднее.'),
-      ('По Катехизису', 'Как это раскрывается в Катехизисе и церковном учении?'),
+      (
+        'По Катехизису',
+        'Как это раскрывается в Катехизисе и церковном учении?',
+      ),
     ];
   }
 
@@ -488,8 +574,12 @@ class _AiBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
-    final refs = msg.done && !msg.failed ? parseBibleRefs(msg.text) : const <BibleRef>[];
-    final followUps = msg.done && !msg.failed ? _followUpsFor(msg.text, refs) : const <(String, String)>[];
+    final refs = msg.done && !msg.failed
+        ? parseBibleRefs(msg.text)
+        : const <BibleRef>[];
+    final followUps = msg.done && !msg.failed
+        ? _followUpsFor(msg.text, refs)
+        : const <(String, String)>[];
     return Container(
       margin: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
       padding: const EdgeInsets.all(14),
@@ -521,57 +611,39 @@ class _AiBubble extends StatelessWidget {
             duration: const Duration(milliseconds: 160),
             curve: Curves.easeOut,
             alignment: Alignment.topLeft,
-            child: Text.rich(
-              TextSpan(
-                style: t.bodyLarge?.copyWith(
-                  color: msg.failed ? c.textMuted : null,
-                  height: 1.45,
-                ),
-                children: [
-                  TextSpan(
-                    text: msg.text.isEmpty && msg.streaming
-                        ? ''
-                        : (msg.text.isEmpty ? '…' : msg.text),
+            child: SelectionArea(
+              child: Text.rich(
+                TextSpan(
+                  style: t.bodyLarge?.copyWith(
+                    color: msg.failed ? c.textMuted : null,
+                    height: 1.45,
                   ),
-                  if (msg.streaming)
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: _TypingCaret(color: c.goldStrong),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          if (msg.done && !msg.failed) ...[
-            const SizedBox(height: 8),
-            Text(
-              'AI может ошибаться. Проверяйте важное по Писанию и у священника.',
-              style: t.bodySmall?.copyWith(color: c.textMuted, fontSize: 11.5),
-            ),
-            if (msg.sources.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              InkWell(
-                onTap: () => _showSources(context),
-                child: Row(
                   children: [
-                    Icon(
-                      PhosphorIconsRegular.bookOpen,
-                      size: 18,
-                      color: c.goldStrong,
+                    TextSpan(
+                      text: msg.text.isEmpty && msg.streaming
+                          ? ''
+                          : (msg.text.isEmpty ? '…' : msg.text),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Показать источники (${msg.sources.length})',
-                      style: t.bodyMedium?.copyWith(
-                        color: c.goldStrong,
-                        fontWeight: FontWeight.w600,
+                    if (msg.streaming)
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: _TypingCaret(color: c.goldStrong),
                       ),
-                    ),
                   ],
                 ),
               ),
-            ],
-            const SizedBox(height: 12),
+            ),
+          ),
+          if (msg.done && msg.failed && onRetry != null) ...[
+            const SizedBox(height: 10),
+            SoftChip(
+              icon: PhosphorIconsRegular.arrowClockwise,
+              label: 'Повторить',
+              onTap: onRetry!,
+            ),
+          ],
+          if (msg.done && !msg.failed) ...[
+            const SizedBox(height: 10),
             if (refs.isNotEmpty) ...[
               Wrap(
                 spacing: 6,
@@ -579,9 +651,16 @@ class _AiBubble extends StatelessWidget {
                 children: [
                   for (final r in refs)
                     ActionChip(
-                      avatar: Icon(PhosphorIconsRegular.bookOpen, size: 15, color: c.goldStrong),
+                      avatar: Icon(
+                        PhosphorIconsRegular.bookOpen,
+                        size: 15,
+                        color: c.goldStrong,
+                      ),
                       label: Text(r.label),
-                      labelStyle: t.bodySmall?.copyWith(color: c.goldStrong, fontWeight: FontWeight.w600),
+                      labelStyle: t.bodySmall?.copyWith(
+                        color: c.goldStrong,
+                        fontWeight: FontWeight.w600,
+                      ),
                       backgroundColor: c.surfaceWarm,
                       side: BorderSide(color: c.gold.withValues(alpha: 0.35)),
                       visualDensity: VisualDensity.compact,
@@ -592,109 +671,44 @@ class _AiBubble extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
             ],
-            AnimatedOpacity(
-              opacity: 1,
-              duration: const Duration(milliseconds: 280),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            if (isLast && followUps.isNotEmpty) ...[
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
                 children: [
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final (label, prompt) in followUps)
-                        SoftChip(label: label, onTap: () => onFollowUp(prompt)),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Полезно',
-                        onPressed: () => onRate(1),
-                        icon: Icon(
-                          msg.rating == 1
-                              ? PhosphorIconsFill.thumbsUp
-                              : PhosphorIconsRegular.thumbsUp,
-                          color: msg.rating == 1 ? c.goldStrong : null,
-                          size: 20,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Не помогло',
-                        onPressed: () => onRate(-1),
-                        icon: Icon(
-                          msg.rating == -1
-                              ? PhosphorIconsFill.thumbsDown
-                              : PhosphorIconsRegular.thumbsDown,
-                          color: msg.rating == -1 ? c.goldStrong : null,
-                          size: 20,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Озвучить',
-                        onPressed: onSpeak,
-                        icon: const Icon(
-                          PhosphorIconsRegular.speakerHigh,
-                          size: 20,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Сохранить',
-                        onPressed: onSave,
-                        icon: const Icon(
-                          PhosphorIconsRegular.bookmarkSimple,
-                          size: 20,
-                        ),
-                      ),
-                    ],
-                  ),
+                  for (final (label, prompt) in followUps)
+                    SoftChip(label: label, onTap: () => onFollowUp(prompt)),
                 ],
               ),
+              const SizedBox(height: 4),
+            ],
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Копировать',
+                  onPressed: onCopy,
+                  icon: const Icon(PhosphorIconsRegular.copy, size: 19),
+                ),
+                IconButton(
+                  tooltip: 'Озвучить',
+                  onPressed: onSpeak,
+                  icon: const Icon(PhosphorIconsRegular.speakerHigh, size: 20),
+                ),
+                IconButton(
+                  tooltip: 'Сохранить',
+                  onPressed: onSave,
+                  icon: const Icon(
+                    PhosphorIconsRegular.bookmarkSimple,
+                    size: 20,
+                  ),
+                ),
+              ],
             ),
           ],
         ],
       ),
     );
   }
-
-  void _showSources(BuildContext context) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    builder: (sheet) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Источники', style: sheet.text.titleLarge),
-            const SizedBox(height: 10),
-            for (final s in msg.sources)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  s.contains('подтверждено')
-                      ? PhosphorIconsRegular.sealCheck
-                      : PhosphorIconsRegular.question,
-                  color: s.contains('подтверждено')
-                      ? sheet.colors.success
-                      : sheet.colors.textMuted,
-                ),
-                title: Text(s),
-              ),
-            const SizedBox(height: 4),
-            Text(
-              'Цитаты сверяются с базой источников. Непроверенное помечается.',
-              style: sheet.text.bodySmall?.copyWith(
-                color: sheet.colors.textMuted,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }

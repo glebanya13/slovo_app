@@ -25,9 +25,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Future<void> _enterGuest() async {
     final n = ref.read(sessionProvider.notifier);
-    if (!ref.read(sessionProvider).specialDataConsent) {
-      n.update((s) => s.copyWith(tradition: Tradition.undecided));
-    }
     n.finishOnboarding(signedIn: false);
     await rescheduleReminders(
       session: ref.read(sessionProvider),
@@ -105,7 +102,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   TextButton(
                     onPressed: _skip,
                     style: TextButton.styleFrom(
-                      foregroundColor: c.text.withValues(alpha: 0.7),
+                      foregroundColor: AppColors.light.text.withValues(
+                        alpha: 0.78,
+                      ),
                     ),
                     child: Text(
                       _index == 0 ? 'Читать Библию' : 'Пропустить',
@@ -308,46 +307,52 @@ class _TraditionStep extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selected = ref.watch(sessionProvider).tradition;
+    final session = ref.watch(sessionProvider);
+    final selected = session.tradition;
     final c = context.colors;
     return _StepScaffold(
       title: 'Ваша традиция',
       subtitle:
           'Приложение подстроит Библию, календарь, молитвослов и ответы. Изменить можно в любой момент.',
-      child: FlatSection(
+      child: Column(
         children: [
-          for (final t in Tradition.values)
-            ListRowCard(
-              onTap: () async {
-                final n = ref.read(sessionProvider.notifier);
-                if (t != Tradition.undecided &&
-                    !ref.read(sessionProvider).specialDataConsent) {
-                  final ok = await showBrandConfirm(
-                    context,
-                    title: 'Сохранить традицию?',
-                    body:
-                        'Религиозные взгляды — особая категория персональных данных. Разрешите хранить их, чтобы подстроить Библию, календарь и ответы. Отозвать разрешение можно в настройках.',
-                    action: 'Разрешить',
-                  );
-                  if (!ok) return;
-                  n.update(
-                    (s) => s.copyWith(specialDataConsent: true, tradition: t),
-                  );
-                  return;
-                }
-                n.update((s) => s.copyWith(tradition: t));
-              },
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              title: t.title,
-              subtitle: t.subtitle,
-              trailing: Icon(
-                t == selected
-                    ? PhosphorIconsRegular.checkCircle
-                    : PhosphorIconsRegular.circle,
-                color: t == selected ? c.gold : c.border,
-                size: 26,
+          FlatSection(
+            children: [
+              for (final t in Tradition.values)
+                ListRowCard(
+                  onTap: () => ref
+                      .read(sessionProvider.notifier)
+                      .update((s) => s.copyWith(tradition: t)),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  title: t.title,
+                  subtitle: t.subtitle,
+                  trailing: Icon(
+                    t == selected
+                        ? PhosphorIconsRegular.checkCircle
+                        : PhosphorIconsRegular.circle,
+                    color: t == selected ? c.gold : c.border,
+                    size: 26,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          FlatSection(
+            children: [
+              SettingsTile(
+                icon: PhosphorIconsRegular.lock,
+                title: 'Хранить традицию',
+                subtitle:
+                    'Согласие хранить сведения о религиозных взглядах в аккаунте и подбирать по ним уведомления. Без него выбор остаётся только на этом телефоне.',
+                trailing: BrandToggle(
+                  value: session.traditionConsent,
+                  onChanged: (v) => ref
+                      .read(sessionProvider.notifier)
+                      .update((s) => s.copyWith(traditionConsent: v)),
+                ),
               ),
-            ),
+            ],
+          ),
         ],
       ),
     );
@@ -447,20 +452,6 @@ class _RemindersConsentStep extends ConsumerWidget {
           FlatSection(
             children: [
               SettingsTile(
-                icon: PhosphorIconsRegular.database,
-                title: 'Хранить мою традицию',
-                subtitle: 'Религиозные взгляды — особая категория данных.',
-                trailing: BrandToggle(
-                  value: s.specialDataConsent,
-                  onChanged: (v) => n.update(
-                    (x) => x.copyWith(
-                      specialDataConsent: v,
-                      tradition: v ? x.tradition : Tradition.undecided,
-                    ),
-                  ),
-                ),
-              ),
-              SettingsTile(
                 icon: PhosphorIconsRegular.sparkle,
                 title: 'AI и озвучка',
                 subtitle:
@@ -485,7 +476,7 @@ class _RemindersConsentStep extends ConsumerWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Дневник хранится в защищённом хранилище; после входа он может синхронизироваться. Список к исповеди — только на этом телефоне.',
+                  'Дневник хранится в защищённом хранилище; после входа он синхронизируется с аккаунтом. Список к исповеди — только на этом телефоне.',
                   style: context.text.bodyMedium?.copyWith(color: c.textMuted),
                 ),
               ),

@@ -24,6 +24,7 @@ Future<void> showListenSheet(
   if (!context.mounted) return;
   await showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     // Иначе на широких экранах Material сжимает шторку в «квадрат» по центру.
@@ -75,9 +76,13 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
     });
     _startTick();
     await _player.stop();
+    if (!mounted || gen != _gen) return;
     await _player.setAudioSources(const []);
+    if (!mounted || gen != _gen) return;
 
-    final voice = TtsVoice.values.asNameMap()[ref.read(sessionProvider).voice] ?? TtsVoice.primary;
+    final voice =
+        TtsVoice.values.asNameMap()[ref.read(sessionProvider).voice] ??
+        TtsVoice.primary;
     final chunks = TtsService.chunkText(widget.text);
     if (chunks.isEmpty) {
       _tick?.cancel();
@@ -119,7 +124,7 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
           if (!mounted || gen != _gen) return;
           setState(() {
             _error = e.message;
-            _loading = true;
+            _loading = false;
             _bufferingMore = false;
           });
         }
@@ -134,7 +139,7 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
           if (!mounted || gen != _gen) return;
           setState(() {
             _error = 'Не удалось воспроизвести аудио. Попробуйте ещё раз.';
-            _loading = true;
+            _loading = false;
             _bufferingMore = false;
           });
         }
@@ -150,7 +155,8 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
     super.dispose();
   }
 
-  String _fmt(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+  String _fmt(Duration d) =>
+      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
   Future<void> _seekBy(Duration delta) async {
     final pos = _player.position + delta;
@@ -191,137 +197,192 @@ class _ListenSheetState extends ConsumerState<_ListenSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-            Text(widget.title, style: t.titleLarge, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 4),
-            Text('Озвучка', style: t.bodySmall?.copyWith(color: c.textMuted), textAlign: TextAlign.center),
-            const SizedBox(height: 20),
-            if (_error != null) ...[
-              Text(_error!, textAlign: TextAlign.center, style: t.bodyMedium?.copyWith(color: c.textMuted)),
-              const SizedBox(height: 12),
-              TextButton(onPressed: _load, child: const Text('Попробовать ещё раз')),
-            ] else if (_loading) ...[
-              Center(child: CircularProgressIndicator(color: c.gold)),
-              const SizedBox(height: 14),
               Text(
-                _elapsedSec < 2 ? 'Готовим аудио…' : 'Готовим аудио… $_elapsedSec с',
-                style: t.bodyMedium?.copyWith(color: c.textMuted),
+                widget.title,
+                style: t.titleLarge,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Озвучка',
+                style: t.bodySmall?.copyWith(color: c.textMuted),
                 textAlign: TextAlign.center,
               ),
-              if (long) ...[
-                const SizedBox(height: 8),
+              const SizedBox(height: 20),
+              if (_error != null) ...[
                 Text(
-                  'Начинаем с первой фразы, остальное догрузится само.',
+                  _error!,
                   textAlign: TextAlign.center,
-                  style: t.bodySmall?.copyWith(color: c.textMuted),
+                  style: t.bodyMedium?.copyWith(color: c.textMuted),
                 ),
-              ],
-              const SizedBox(height: 8),
-            ] else ...[
-              StreamBuilder<Duration>(
-                stream: _player.positionStream,
-                builder: (context, snap) {
-                  final pos = snap.data ?? Duration.zero;
-                  final total = _player.duration ?? Duration.zero;
-                  final max = total.inMilliseconds.toDouble().clamp(1, double.infinity).toDouble();
-                  return Column(children: [
-                    SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        activeTrackColor: c.gold,
-                        inactiveTrackColor: c.chip,
-                        thumbColor: c.goldStrong,
-                        overlayColor: c.gold.withValues(alpha: 0.15),
-                        trackHeight: 3,
-                      ),
-                      child: Slider(
-                        value: pos.inMilliseconds.toDouble().clamp(0, max),
-                        max: max,
-                        onChanged: (v) => _player.seek(Duration(milliseconds: v.round())),
-                      ),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: _load,
+                  child: const Text('Попробовать ещё раз'),
+                ),
+              ] else if (_loading) ...[
+                Center(child: CircularProgressIndicator(color: c.gold)),
+                const SizedBox(height: 14),
+                Text(
+                  _elapsedSec < 2
+                      ? 'Готовим аудио…'
+                      : 'Готовим аудио… $_elapsedSec с',
+                  style: t.bodyMedium?.copyWith(color: c.textMuted),
+                  textAlign: TextAlign.center,
+                ),
+                if (long) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Начинаем с первой фразы, остальное догрузится само.',
+                    textAlign: TextAlign.center,
+                    style: t.bodySmall?.copyWith(color: c.textMuted),
+                  ),
+                ],
+                const SizedBox(height: 8),
+              ] else ...[
+                StreamBuilder<Duration>(
+                  stream: _player.positionStream,
+                  builder: (context, snap) {
+                    final pos = snap.data ?? Duration.zero;
+                    final total = _player.duration ?? Duration.zero;
+                    final max = total.inMilliseconds
+                        .toDouble()
+                        .clamp(1, double.infinity)
+                        .toDouble();
+                    return Column(
                       children: [
-                        Text(_fmt(pos), style: t.bodySmall?.copyWith(color: c.textMuted)),
-                        Text(
-                          _bufferingMore ? '${_fmt(total)} · ещё…' : _fmt(total),
-                          style: t.bodySmall?.copyWith(color: c.textMuted),
+                        SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            activeTrackColor: c.gold,
+                            inactiveTrackColor: c.chip,
+                            thumbColor: c.goldStrong,
+                            overlayColor: c.gold.withValues(alpha: 0.15),
+                            trackHeight: 3,
+                          ),
+                          child: Slider(
+                            value: pos.inMilliseconds.toDouble().clamp(0, max),
+                            max: max,
+                            onChanged: (v) =>
+                                _player.seek(Duration(milliseconds: v.round())),
+                          ),
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              _fmt(pos),
+                              style: t.bodySmall?.copyWith(color: c.textMuted),
+                            ),
+                            Text(
+                              _bufferingMore
+                                  ? '${_fmt(total)} · ещё…'
+                                  : _fmt(total),
+                              style: t.bodySmall?.copyWith(color: c.textMuted),
+                            ),
+                          ],
                         ),
                       ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      tooltip: 'Назад на 10 секунд',
+                      onPressed: () => _seekBy(const Duration(seconds: -10)),
+                      icon: const Icon(PhosphorIconsRegular.skipBack, size: 30),
                     ),
-                  ]);
-                },
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    tooltip: 'Назад на 10 секунд',
-                    onPressed: () => _seekBy(const Duration(seconds: -10)),
-                    icon: const Icon(PhosphorIconsRegular.skipBack, size: 30),
-                  ),
-                  const SizedBox(width: 16),
-                  StreamBuilder<PlayerState>(
-                    stream: _player.playerStateStream,
-                    builder: (context, snap) {
-                      final state = snap.data;
-                      final done = state?.processingState == ProcessingState.completed;
-                      final playing = (state?.playing ?? false) && !done;
-                      return GestureDetector(
-                        onTap: () async {
-                          if (done) await _player.seek(Duration.zero, index: 0);
-                          playing ? await _player.pause() : await _player.play();
-                        },
-                        child: Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(colors: c.goldGradient, begin: Alignment.topCenter, end: Alignment.bottomCenter),
+                    const SizedBox(width: 16),
+                    StreamBuilder<PlayerState>(
+                      stream: _player.playerStateStream,
+                      builder: (context, snap) {
+                        final state = snap.data;
+                        final done =
+                            state?.processingState == ProcessingState.completed;
+                        final playing = (state?.playing ?? false) && !done;
+                        return GestureDetector(
+                          onTap: () async {
+                            if (done) {
+                              await _player.seek(Duration.zero, index: 0);
+                            }
+                            playing
+                                ? await _player.pause()
+                                : await _player.play();
+                          },
+                          child: Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: c.goldGradient,
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                              ),
+                            ),
+                            child: Icon(
+                              playing
+                                  ? PhosphorIconsRegular.pause
+                                  : PhosphorIconsRegular.play,
+                              color: c.onGold,
+                              size: 36,
+                            ),
                           ),
-                          child: Icon(playing ? PhosphorIconsRegular.pause : PhosphorIconsRegular.play, color: c.onGold, size: 36),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(width: 16),
-                  IconButton(
-                    tooltip: 'Вперёд на 10 секунд',
-                    onPressed: () => _seekBy(const Duration(seconds: 10)),
-                    icon: const Icon(PhosphorIconsRegular.skipForward, size: 30),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 8,
-                children: [
-                  for (final s in const [0.75, 1.0, 1.25, 1.5])
-                    SoftChip(
-                      label: '$s×',
-                      selected: _speed == s,
-                      onTap: () {
-                        setState(() => _speed = s);
-                        _player.setSpeed(s);
+                        );
                       },
                     ),
-                ],
-              ),
-              if (widget.onAskAi != null) ...[
-                const SizedBox(height: 12),
-                TextButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    widget.onAskAi!();
-                  },
-                  icon: Icon(PhosphorIconsRegular.sparkle, size: 18, color: c.goldStrong),
-                  label: Text('Обсудить с AI', style: TextStyle(color: c.goldStrong)),
+                    const SizedBox(width: 16),
+                    IconButton(
+                      tooltip: 'Вперёд на 10 секунд',
+                      onPressed: () => _seekBy(const Duration(seconds: 10)),
+                      icon: const Icon(
+                        PhosphorIconsRegular.skipForward,
+                        size: 30,
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 12),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  children: [
+                    for (final s in const [0.75, 1.0, 1.25, 1.5])
+                      SoftChip(
+                        label: '$s×',
+                        selected: _speed == s,
+                        onTap: () {
+                          setState(() => _speed = s);
+                          _player.setSpeed(s);
+                        },
+                      ),
+                  ],
+                ),
+                if (widget.onAskAi != null) ...[
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      widget.onAskAi!();
+                    },
+                    icon: Icon(
+                      PhosphorIconsRegular.sparkle,
+                      size: 18,
+                      color: c.goldStrong,
+                    ),
+                    label: Text(
+                      'Обсудить с AI',
+                      style: TextStyle(color: c.goldStrong),
+                    ),
+                  ),
+                ],
               ],
             ],
-          ],
-        ),
+          ),
         ),
       ),
     );

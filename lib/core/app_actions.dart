@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app/theme.dart';
 import '../design/widgets.dart';
+import 'brand.dart';
 import 'local_store.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -24,7 +25,10 @@ void showSnack(BuildContext context, String text) {
 Rect _shareOrigin(BuildContext? context) {
   if (context != null && context.mounted) {
     final box = context.findRenderObject() as RenderBox?;
-    if (box != null && box.hasSize && box.size.width > 0 && box.size.height > 0) {
+    if (box != null &&
+        box.hasSize &&
+        box.size.width > 0 &&
+        box.size.height > 0) {
       return box.localToGlobal(Offset.zero) & box.size;
     }
     final size = MediaQuery.maybeSizeOf(context);
@@ -99,12 +103,17 @@ Future<void> sendEmail(
   if (!ok && context.mounted) showSnack(context, 'Не удалось открыть почту');
 }
 
-Future<void> openStoreListing(BuildContext context) async {
+Future<void> openStoreListing(
+  BuildContext context, {
+  bool review = false,
+}) async {
   final uri = Platform.isIOS
-      ? Uri.parse('https://apps.apple.com/search?term=%D0%A1%D0%BB%D0%BE%D0%B2%D0%BE')
-      : Uri.parse('https://play.google.com/store/apps/details?id=dev.davinchi.slovo');
+      ? Uri.parse(review ? AppBrand.appStoreReviewUrl : AppBrand.appStoreUrl)
+      : Uri.parse(AppBrand.playStoreUrl);
   final ok = await openUri(uri);
-  if (!ok && context.mounted) showSnack(context, 'Магазин приложений недоступен');
+  if (!ok && context.mounted) {
+    showSnack(context, 'Магазин приложений недоступен');
+  }
 }
 
 Future<void> exportUserData(BuildContext context, WidgetRef ref) async {
@@ -121,13 +130,17 @@ Future<void> exportUserData(BuildContext context, WidgetRef ref) async {
     'favorite_prayers': store.readJson('favorite_prayers'),
   };
   final dir = await getTemporaryDirectory();
-  final file = File('${dir.path}/slovo_export_${DateTime.now().millisecondsSinceEpoch}.json');
+  final file = File(
+    '${dir.path}/slovo_export_${DateTime.now().millisecondsSinceEpoch}.json',
+  );
   await file.writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
-  await SharePlus.instance.share(ShareParams(
-    files: [XFile(file.path, mimeType: 'application/json')],
-    subject: 'Экспорт данных Слово',
-    sharePositionOrigin: origin,
-  ));
+  await SharePlus.instance.share(
+    ShareParams(
+      files: [XFile(file.path, mimeType: 'application/json')],
+      subject: 'Экспорт данных Слово',
+      sharePositionOrigin: origin,
+    ),
+  );
   if (context.mounted) showSnack(context, 'Экспорт готов');
 }
 
@@ -151,7 +164,10 @@ class _SttHost {
 }
 
 /// Диктовка в текстовое поле. Возвращает true, если что-то распознано.
-Future<bool> dictateInto(BuildContext context, TextEditingController controller) async {
+Future<bool> dictateInto(
+  BuildContext context,
+  TextEditingController controller,
+) async {
   // Сразу показываем шторку — initialize() иногда долгий.
   if (!context.mounted) return false;
   final sheetReady = Completer<BuildContext>();
@@ -161,62 +177,79 @@ Future<bool> dictateInto(BuildContext context, TextEditingController controller)
   // Параллельно с UI догреваем STT.
   final readyFuture = _SttHost.instance.ensureReady();
 
-  unawaited(showModalBottomSheet<void>(
-    context: context,
-    isDismissible: false,
-    enableDrag: false,
-    builder: (sheet) {
-      if (!sheetReady.isCompleted) sheetReady.complete(sheet);
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(PhosphorIconsRegular.microphone, size: 40, color: sheet.colors.goldStrong),
-              const SizedBox(height: 12),
-              Text('Говорите…', style: sheet.text.titleLarge),
-              const SizedBox(height: 8),
-              Text('Нажмите «Готово», когда закончите', style: sheet.text.bodyMedium?.copyWith(color: sheet.colors.textMuted)),
-              const SizedBox(height: 20),
-              PrimaryButton(
-                label: 'Готово',
-                onPressed: () {
-                  if (!done.isCompleted) done.complete();
-                  Navigator.pop(sheet);
-                },
-              ),
-            ],
+  unawaited(
+    showModalBottomSheet<void>(
+      context: context,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (sheet) {
+        if (!sheetReady.isCompleted) sheetReady.complete(sheet);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  PhosphorIconsRegular.microphone,
+                  size: 40,
+                  color: sheet.colors.goldStrong,
+                ),
+                const SizedBox(height: 12),
+                Text('Говорите…', style: sheet.text.titleLarge),
+                const SizedBox(height: 8),
+                Text(
+                  'Нажмите «Готово», когда закончите',
+                  style: sheet.text.bodyMedium?.copyWith(
+                    color: sheet.colors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                PrimaryButton(
+                  label: 'Готово',
+                  onPressed: () {
+                    if (!done.isCompleted) done.complete();
+                    Navigator.pop(sheet);
+                  },
+                ),
+              ],
+            ),
           ),
-        ),
-      );
-    },
-  ).whenComplete(() {
-    if (!done.isCompleted) done.complete();
-  }));
+        );
+      },
+    ).whenComplete(() {
+      if (!done.isCompleted) done.complete();
+    }),
+  );
 
   final sheet = await sheetReady.future;
   final available = await readyFuture;
   if (!available) {
     if (sheet.mounted) Navigator.pop(sheet);
-    if (context.mounted) showSnack(context, 'Распознавание речи недоступно на этом устройстве');
+    if (context.mounted) {
+      showSnack(context, 'Распознавание речи недоступно на этом устройстве');
+    }
     return false;
   }
 
   final speech = _SttHost.instance.speech;
   final stem = controller.text.trimRight();
+  final isEn =
+      context.mounted && Localizations.localeOf(context).languageCode == 'en';
   await speech.listen(
     listenOptions: SpeechListenOptions(
       partialResults: true,
       listenMode: ListenMode.dictation,
-      localeId: 'ru_RU',
+      localeId: isEn ? 'en_US' : 'ru_RU',
       cancelOnError: true,
     ),
     onResult: (r) {
       recognized = r.recognizedWords.trim().isNotEmpty;
       final prefix = stem.isEmpty ? '' : '$stem ';
       controller.text = '$prefix${r.recognizedWords}';
-      controller.selection = TextSelection.collapsed(offset: controller.text.length);
+      controller.selection = TextSelection.collapsed(
+        offset: controller.text.length,
+      );
     },
   );
 

@@ -40,6 +40,10 @@ class _PrayScreenState extends ConsumerState<PrayScreen> {
     _timer?.cancel();
     if (_together) {
       _timer = Timer.periodic(const Duration(milliseconds: 2600), (t) {
+        if (!mounted) {
+          t.cancel();
+          return;
+        }
         if (_phrase >= _phrases.length - 1) {
           t.cancel();
           setState(() => _together = false);
@@ -60,24 +64,44 @@ class _PrayScreenState extends ConsumerState<PrayScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
-    final repeatable = widget.prayerId == 'jesus' || widget.prayerId == 'hail_mary';
+    final repeatable =
+        widget.prayerId == 'jesus' || widget.prayerId == 'hail_mary';
 
     return Scaffold(
-      appBar: appHeader(context, _prayer.title, actions: [
-        IconButton(
-          tooltip: ref.watch(favoritePrayersProvider).contains(widget.prayerId) ? 'Убрать из избранного' : 'В избранное',
-          onPressed: () => ref.read(favoritePrayersProvider.notifier).toggle(widget.prayerId),
-          icon: Icon(
-            ref.watch(favoritePrayersProvider).contains(widget.prayerId) ? PhosphorIconsFill.heart : PhosphorIconsRegular.heart,
-            color: ref.watch(favoritePrayersProvider).contains(widget.prayerId) ? c.danger : null,
+      appBar: appHeader(
+        context,
+        _prayer.title,
+        actions: [
+          IconButton(
+            tooltip:
+                ref.watch(favoritePrayersProvider).contains(widget.prayerId)
+                ? 'Убрать из избранного'
+                : 'В избранное',
+            onPressed: () => ref
+                .read(favoritePrayersProvider.notifier)
+                .toggle(widget.prayerId),
+            icon: Icon(
+              ref.watch(favoritePrayersProvider).contains(widget.prayerId)
+                  ? PhosphorIconsFill.heart
+                  : PhosphorIconsRegular.heart,
+              color:
+                  ref.watch(favoritePrayersProvider).contains(widget.prayerId)
+                  ? c.danger
+                  : null,
+            ),
           ),
-        ),
-        IconButton(
-          tooltip: 'Слушать',
-          onPressed: () => showListenSheet(context, ref, title: _prayer.title, text: _prayer.text),
-          icon: const Icon(PhosphorIconsRegular.speakerHigh),
-        ),
-      ]),
+          IconButton(
+            tooltip: 'Слушать',
+            onPressed: () => showListenSheet(
+              context,
+              ref,
+              title: _prayer.title,
+              text: _prayer.text,
+            ),
+            icon: const Icon(PhosphorIconsRegular.speakerHigh),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
         children: [
@@ -91,16 +115,28 @@ class _PrayScreenState extends ConsumerState<PrayScreen> {
                   fontFamily: t.titleLarge?.fontFamily,
                   fontSize: 22,
                   height: 1.6,
-                  color: i == _phrase ? c.text : c.textMuted.withValues(alpha: 0.5),
+                  color: i == _phrase
+                      ? c.text
+                      : c.textMuted.withValues(alpha: 0.5),
                   fontWeight: i == _phrase ? FontWeight.w600 : FontWeight.w400,
                 ),
                 child: Text(_phrases[i]),
               )
           else
-            Text(_prayer.text, style: t.bodyLarge?.copyWith(fontFamily: t.titleLarge?.fontFamily, fontSize: 22, height: 1.6)),
+            Text(
+              _prayer.text,
+              style: t.bodyLarge?.copyWith(
+                fontFamily: t.titleLarge?.fontFamily,
+                fontSize: 22,
+                height: 1.6,
+              ),
+            ),
           if (_prayer.note != null) ...[
             const SizedBox(height: 16),
-            Text(_prayer.note!, style: t.bodySmall?.copyWith(color: c.textMuted)),
+            Text(
+              _prayer.note!,
+              style: t.bodySmall?.copyWith(color: c.textMuted),
+            ),
           ],
           if (repeatable) ...[
             const SizedBox(height: 28),
@@ -114,19 +150,32 @@ class _PrayScreenState extends ConsumerState<PrayScreen> {
                 child: Container(
                   width: 140,
                   height: 140,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: c.surfaceWarm, border: Border.all(color: c.gold, width: 2)),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: c.surfaceWarm,
+                    border: Border.all(color: c.gold, width: 2),
+                  ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('$_count', style: t.displaySmall?.copyWith(color: c.goldStrong)),
-                      Text('нажмите', style: t.bodySmall?.copyWith(color: c.textMuted)),
+                      Text(
+                        '$_count',
+                        style: t.displaySmall?.copyWith(color: c.goldStrong),
+                      ),
+                      Text(
+                        'нажмите',
+                        style: t.bodySmall?.copyWith(color: c.textMuted),
+                      ),
                     ],
                   ),
                 ),
               ),
             ),
             Center(
-              child: TextButton(onPressed: () => setState(() => _count = 0), child: const Text('Сбросить счётчик')),
+              child: TextButton(
+                onPressed: () => setState(() => _count = 0),
+                child: const Text('Сбросить счётчик'),
+              ),
             ),
           ],
         ],
@@ -139,7 +188,12 @@ class _PrayScreenState extends ConsumerState<PrayScreen> {
               Expanded(
                 child: SecondaryButton(
                   label: _together ? 'Остановить' : 'Молиться вместе',
-                  leading: Icon(_together ? PhosphorIconsRegular.stop : PhosphorIconsRegular.play, color: c.goldStrong),
+                  leading: Icon(
+                    _together
+                        ? PhosphorIconsRegular.stop
+                        : PhosphorIconsRegular.play,
+                    color: c.goldStrong,
+                  ),
                   onPressed: _toggleTogether,
                 ),
               ),
@@ -147,16 +201,19 @@ class _PrayScreenState extends ConsumerState<PrayScreen> {
               IconButton.outlined(
                 tooltip: 'В мои молитвы',
                 onPressed: () {
-                  ref.read(myPrayersProvider.notifier).add(
-                        MyPrayer(title: _prayer.title, text: _prayer.text),
-                      );
+                  ref
+                      .read(myPrayersProvider.notifier)
+                      .add(MyPrayer(title: _prayer.title, text: _prayer.text));
                   showSnack(context, 'Сохранено в «Мои молитвы»');
                 },
                 icon: const Icon(PhosphorIconsRegular.bookmarkSimple),
               ),
               IconButton.outlined(
                 tooltip: 'Поделиться',
-                onPressed: () => shareText('${_prayer.title}\n\n${_prayer.text}', subject: _prayer.title),
+                onPressed: () => shareText(
+                  '${_prayer.title}\n\n${_prayer.text}',
+                  subject: _prayer.title,
+                ),
                 icon: const Icon(PhosphorIconsRegular.shareNetwork),
               ),
             ],
