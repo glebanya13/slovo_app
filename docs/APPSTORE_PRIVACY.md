@@ -85,7 +85,7 @@ ElevenLabs retains data by default under its terms. Check whether Zero Retention
 3. In App Review Information, add a note describing the AI/TTS data flow and how to test the consent screen.
 4. Reply to the review message.
 
-The version is set in `pubspec.yaml` (currently `1.1.0+10`). The build number must be higher than any build already uploaded to App Store Connect.
+The version is set in `pubspec.yaml` (currently `1.2.0+11`). The build number must be higher than any build already uploaded to App Store Connect.
 
 Suggested reply:
 

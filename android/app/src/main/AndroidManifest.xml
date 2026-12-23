@@ -41,6 +41,10 @@
             android:value="2" />
     </application>
     <queries>
+        <!-- Голосовой ввод: без этого Android 11+ скрывает службу распознавания. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
