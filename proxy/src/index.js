@@ -4,7 +4,9 @@
  */
 
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
-const MAX_BODY_BYTES = 64 * 1024;
+const MAX_BODY_BYTES = 256 * 1024;
+// Сколько текста беседы уходит в модель; более старые сообщения отбрасываются.
+const MAX_CONTEXT_BYTES = 56 * 1024;
 const MAX_CONTENTS_ITEMS = 40;
 const MAX_PART_CHARS = 8000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -144,6 +146,83 @@ function sanitizeContents(raw) {
   return out.length > 0 ? out : null;
 }
 
+const byteLength = (s) => new TextEncoder().encode(s).length;
+const contentBytes = (item) => item.parts.reduce((n, p) => n + byteLength(p.text), 0);
+
+/** Последние сообщения в пределах лимита; первое из них — от пользователя. */
+function trimContents(contents) {
+  let start = contents.length - 1;
+  let size = contentBytes(contents[start]);
+  while (start > 0) {
+    size += contentBytes(contents[start - 1]);
+    if (size > MAX_CONTEXT_BYTES) break;
+    start -= 1;
+  }
+  while (start < contents.length - 1 && contents[start].role !== 'user') start += 1;
+  return contents.slice(start);
+}
+
+const DAY_MS = 86_400_000;
+// Цена gemini-3.5-flash-lite, долларов за миллион токенов.
+const GEMINI_USD_PER_M_INPUT = 0.3;
+const GEMINI_USD_PER_M_OUTPUT = 2.5;
+const DEFAULT_DAILY_GEMINI_USD = 5;
+const DEFAULT_DAILY_TTS_CHARS = 200_000;
+
+function envLimit(value, fallback) {
+  const n = Number(value);
+  return value !== undefined && value !== '' && Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+async function chargeBudget(env, key, limit, cost) {
+  const stub = env.RL_DO.get(env.RL_DO.idFromName(key));
+  const res = await stub.fetch('https://rl/check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rules: [{ windowMs: DAY_MS, limit, cost }] }),
+  });
+  if (!res.ok) throw new Error('budget check failed');
+  return res.json();
+}
+
+/**
+ * Общий на всех дневной потолок. Если счётчик недоступен — отказываем:
+ * без него расход ничем не ограничен. Возвращает функцию возврата
+ * (для неудавшихся запросов) или null, когда лимит исчерпан.
+ */
+async function reserveBudget(env, key, limit, cost) {
+  try {
+    const { ok } = await chargeBudget(env, key, limit, cost);
+    if (!ok) {
+      console.warn(`Дневной лимит исчерпан: ${key}`);
+      return null;
+    }
+  } catch (e) {
+    console.error(`Счётчик расходов недоступен: ${key}`, e);
+    return null;
+  }
+  return () => chargeBudget(env, key, limit, -cost).catch(() => {});
+}
+
+async function fetchOrRefund(refund, url, init) {
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    await refund();
+    throw e;
+  }
+}
+
+// 503, а не 429: виноват не пользователь, и приложение так и объяснит.
+const budgetExhausted = () => json(503, { error: { message: 'Daily budget exhausted' } });
+
+/** Верхняя оценка в миллионных долях доллара: реальный расход ниже. */
+function geminiCostMicros(systemPrompt, contents, maxOutputTokens) {
+  const chars =
+    systemPrompt.length + contents.reduce((n, c) => n + c.parts.reduce((m, p) => m + p.text.length, 0), 0);
+  return Math.ceil((chars / 2) * GEMINI_USD_PER_M_INPUT + maxOutputTokens * GEMINI_USD_PER_M_OUTPUT);
+}
+
 function corsHeaders() {
   return {
     'Access-Control-Allow-Origin': '*',
@@ -279,10 +358,11 @@ async function handleGemini(request, env) {
   }
 
   const body = await readJsonLimited(request);
-  const contents = sanitizeContents(body && body.contents);
-  if (!contents) {
+  const sanitized = sanitizeContents(body && body.contents);
+  if (!sanitized) {
     return json(400, { error: { message: 'Invalid contents' } });
   }
+  const contents = trimContents(sanitized);
   const model = ALLOWED_GEMINI_MODELS.has(body.model) ? body.model : DEFAULT_GEMINI_MODEL;
   const genCfg = body.generationConfig && typeof body.generationConfig === 'object' ? body.generationConfig : {};
   const rawMax = Number(genCfg.maxOutputTokens);
@@ -290,9 +370,19 @@ async function handleGemini(request, env) {
   const tradition = ALLOWED_TRADITIONS.has(body.tradition) ? body.tradition : 'undecided';
   const language = body.language === 'en' ? 'en' : 'ru';
 
+  const systemPrompt = buildSystemPrompt(tradition, language);
+
+  const refund = await reserveBudget(
+    env,
+    'budget:gemini',
+    envLimit(env.DAILY_GEMINI_USD, DEFAULT_DAILY_GEMINI_USD) * 1_000_000,
+    geminiCostMicros(systemPrompt, contents, maxOutputTokens),
+  );
+  if (!refund) return budgetExhausted();
+
   const upstreamBody = {
     systemInstruction: {
-      parts: [{ text: buildSystemPrompt(tradition, language) }],
+      parts: [{ text: systemPrompt }],
     },
     contents,
     generationConfig: {
@@ -306,7 +396,7 @@ async function handleGemini(request, env) {
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}` +
     ':streamGenerateContent?alt=sse';
 
-  const upstream = await fetch(url, {
+  const upstream = await fetchOrRefund(refund, url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -316,6 +406,7 @@ async function handleGemini(request, env) {
   });
 
   if (!upstream.ok) {
+    await refund();
     const status = upstream.status === 401 || upstream.status === 403 ? 502 : upstream.status;
     return json(status, {
       error: {
@@ -372,13 +463,27 @@ async function handleTts(request, env) {
   if (!text) return json(400, { error: { message: 'Empty text' } });
   if (text.length > 2500) return json(400, { error: { message: 'Text too long' } });
 
+  // Озвучка оплачивается по символам, поэтому и считаем их, а не запросы.
+  const charsRes = await allowRateLimit(env, null, `t:c:${user.sub}`, [
+    { windowMs: DAY_MS, limit: isAnon ? 30_000 : 100_000, cost: text.length },
+  ]);
+  if (!charsRes.ok) return rateLimitedResponse(charsRes.retryAfter);
+
+  const refund = await reserveBudget(
+    env,
+    'budget:tts',
+    envLimit(env.DAILY_TTS_CHARS, DEFAULT_DAILY_TTS_CHARS),
+    text.length,
+  );
+  if (!refund) return budgetExhausted();
+
   const voiceId = ALLOWED_VOICES.has(body.voiceId) ? body.voiceId : 'OmiN5OoGtndz0F9qqRP1';
   const modelId = ALLOWED_TTS_MODELS.has(body.modelId) ? body.modelId : 'eleven_flash_v2_5';
   const url =
     `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}/stream` +
     '?output_format=mp3_22050_32&optimize_streaming_latency=4';
 
-  const upstream = await fetch(url, {
+  const upstream = await fetchOrRefund(refund, url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -393,6 +498,7 @@ async function handleTts(request, env) {
   });
 
   if (!upstream.ok) {
+    await refund();
     const status = upstream.status === 401 || upstream.status === 403 ? 502 : upstream.status;
     return json(status, {
       error: {
@@ -424,7 +530,7 @@ export class RateLimiterDO {
       if (!cur || now >= cur.resetAt) {
         buckets[k] = { count: 0, resetAt: now + r.windowMs };
       }
-      if (buckets[k].count >= r.limit) {
+      if (buckets[k].count + (r.cost ?? 1) > r.limit) {
         const waitSec = Math.ceil((buckets[k].resetAt - now) / 1000);
         if (waitSec > retryAfter) retryAfter = waitSec;
       }
@@ -438,7 +544,8 @@ export class RateLimiterDO {
 
     for (const r of rules) {
       const k = String(r.windowMs);
-      buckets[k].count += 1;
+      // Отрицательная стоимость — возврат за неудавшийся запрос.
+      buckets[k].count = Math.max(0, buckets[k].count + (r.cost ?? 1));
     }
     await this.state.storage.put('buckets', buckets);
     return new Response(JSON.stringify({ ok: true, retryAfter: 0 }), {

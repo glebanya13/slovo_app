@@ -7,6 +7,10 @@ compatibility_date = "2024-11-01"
 
 [vars]
 FIREBASE_PROJECT_ID = "christian-ai-app"
+# Общие на всех пользователей потолки за 24 часа. 0 — выключить функцию.
+# Gemini считается по верхней оценке, реальный расход ниже.
+DAILY_GEMINI_USD = "5"
+DAILY_TTS_CHARS = "200000"
 
 [[ratelimits]]
 name = "GEMINI_USER_RL"

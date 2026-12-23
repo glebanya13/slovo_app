@@ -18,6 +18,28 @@ class ChatTurn {
   final String text;
 }
 
+/// Последняя часть беседы, которая помещается в запрос. Прокси принимает
+/// ограниченный объём, а кириллица занимает по два байта на букву.
+List<ChatTurn> fitHistory(
+  List<ChatTurn> history, {
+  int maxTurns = 24,
+  int maxBytes = 48 * 1024,
+}) {
+  final kept = <ChatTurn>[];
+  var size = 0;
+  for (final turn in history.reversed) {
+    size += utf8.encode(jsonEncode(turn.text)).length + 64;
+    // Последний вопрос отправляется всегда.
+    if (kept.isNotEmpty && (kept.length >= maxTurns || size > maxBytes)) break;
+    kept.add(turn);
+  }
+  // Беседа должна начинаться с вопроса, а не с ответа.
+  while (kept.length > 1 && !kept.last.fromUser) {
+    kept.removeLast();
+  }
+  return kept.reversed.toList();
+}
+
 class GeminiException implements Exception {
   GeminiException(this.message);
   final String message;
@@ -72,6 +94,7 @@ class GeminiService {
     if (!isConfigured) {
       throw GeminiException('AI временно недоступен');
     }
+    history = fitHistory(history);
     // Прокси приоритетнее: так релиз и debug с API_PROXY_BASE не тащат ключи в сеть с устройства.
     if (hasApiProxy) {
       yield* _streamProxy(

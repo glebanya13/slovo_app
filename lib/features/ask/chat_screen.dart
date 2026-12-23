@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../core/ai_gate.dart';
 import '../../core/app_actions.dart';
 import '../../core/connectivity.dart';
+import '../../core/crisis.dart';
 import '../../core/gemini_service.dart';
 import '../../core/smooth_stream.dart';
 import '../../data/mock_data.dart';
@@ -36,14 +37,6 @@ class _Msg {
   StoredChatMessage toStored() =>
       StoredChatMessage(fromUser: fromUser, text: text, at: at, failed: failed);
 }
-
-const _crisisWords = [
-  'покончить',
-  'не хочу жить',
-  'убить себя',
-  'суицид',
-  'причинить себе',
-];
 
 /// AI-02 — чат с сохранением истории на устройстве.
 class ChatScreen extends ConsumerStatefulWidget {
@@ -108,16 +101,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (q.isEmpty || _sending || _sub != null || _reveal != null) return;
     _sending = true;
     try {
+      // Помощь — раньше всего, даже без разрешения на AI. После возврата
+      // вопрос не пропадает: на него ответит AI.
+      if (soundsLikeCrisis(q)) {
+        await context.push('/help-now');
+        if (!mounted) return;
+      }
       if (!await ensureAiConsent(context, ref)) return;
     } finally {
       _sending = false;
     }
     if (!mounted) return;
     _input.clear();
-    if (_crisisWords.any(q.toLowerCase().contains)) {
-      context.push('/help-now');
-      return;
-    }
     final session = ref.read(sessionProvider);
     final tradition = session.tradition;
     final online = ref.read(isOnlineProvider);
@@ -152,17 +147,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       return;
     }
 
-    final fullHistory = [
+    final history = [
       for (final m in _msgs)
         if (!m.failed && m.text.isNotEmpty)
           ChatTurn(fromUser: m.fromUser, text: m.text),
       ChatTurn(fromUser: true, text: q),
     ];
-    // Держим окно контекста в пределах лимита прокси (40 элементов), чтобы длинный чат не падал с 400.
-    const maxContextTurns = 24;
-    final history = fullHistory.length > maxContextTurns
-        ? fullHistory.sublist(fullHistory.length - maxContextTurns)
-        : fullHistory;
     final ai = _Msg.ai()..streaming = true;
     setState(() => _msgs.addAll([_Msg.user(q), ai]));
     _persist();

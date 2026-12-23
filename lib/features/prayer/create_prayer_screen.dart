@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme.dart';
 import '../../core/ai_gate.dart';
 import '../../core/app_actions.dart';
+import '../../core/crisis.dart';
 import '../../core/gemini_service.dart';
 import '../../core/smooth_stream.dart';
 import '../../design/listen_sheet.dart';
@@ -90,6 +91,10 @@ class _CreatePrayerScreenState extends ConsumerState<CreatePrayerScreen> {
   }
 
   Future<void> _generate() async {
+    if (soundsLikeCrisis(_about.text)) {
+      await context.push('/help-now');
+      if (!mounted) return;
+    }
     if (!await ensureAiConsent(context, ref)) return;
     if (!mounted) return;
     _sub?.cancel();
